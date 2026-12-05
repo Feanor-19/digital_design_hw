@@ -8,6 +8,16 @@ logic rst_n;
 initial begin
   $info("hello");
 
+  rst_n = 1;
+
+  @(negedge clk);
+
+  rst_n = 0;
+
+  repeat (5) @(negedge clk);
+
+  rst_n = 1;
+
   repeat (100) @(negedge clk);
 
   $info("goodbye");

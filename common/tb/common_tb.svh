@@ -7,18 +7,6 @@ initial begin
 end
 
 initial begin
-  rst_n = 1;
-
-  @(negedge clk);
-
-  rst_n = 0;
-
-  repeat (5) @(negedge clk);
-
-  rst_n = 1;
-end
-
-initial begin
   string waves_file;
   $value$plusargs("WAVES_FILE=%s", waves_file);
   
@@ -28,6 +16,5 @@ initial begin
   $dumpfile(waves_file);
   $dumpvars(0);
 end
-
 
 `endif
