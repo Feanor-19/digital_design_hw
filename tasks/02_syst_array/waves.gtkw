@@ -1,0 +1,57 @@
+[*]
+[*] GTKWave Analyzer v3.3.116 (w)1999-2023 BSI
+[*] Sun Dec  6 19:35:49 2026
+[*]
+[dumpfile] "/home/feanor19/Baikal/homework/digital_design_hw/work/cocotb/02_syst_array/waves.fst"
+[dumpfile_mtime] "Sun Dec  6 19:33:18 2026"
+[dumpfile_size] 2339
+[savefile] "/home/feanor19/Baikal/homework/digital_design_hw/tasks/02_syst_array/waves.gtkw"
+[timestart] 1960
+[size] 1920 1001
+[pos] -27 -24
+*-10.500000 8110 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[treeopen] syst_array_core.
+[treeopen] syst_array_core.g_pe_row[0].
+[treeopen] syst_array_core.g_pe_row[0].g_pe_col[0].
+[treeopen] syst_array_core.g_pe_row[0].g_pe_col[1].
+[treeopen] syst_array_core.g_pe_row[1].
+[treeopen] syst_array_core.g_pe_row[1].g_pe_col[0].
+[treeopen] syst_array_core.g_pe_row[1].g_pe_col[1].
+[sst_width] 278
+[signals_width] 225
+[sst_expanded] 1
+[sst_vpaned_height] 297
+@28
+$rootio.clk
+$rootio.rst_n
+@200
+-
+@24
+$rootio.i_a_row[0][15:0]
+$rootio.i_a_row[1][15:0]
+@28
+$rootio.i_a_row_vld
+@200
+-
+@24
+$rootio.i_b_row[0][15:0]
+$rootio.i_b_row[1][15:0]
+@28
+$rootio.i_b_row_vld
+syst_array_core.o_load_b_busy
+@200
+-
+@24
+$rootio.o_c_row[0][15:0]
+$rootio.o_c_row[1][15:0]
+@28
+$rootio.o_c_row_vld
+@200
+-
+@22
+syst_array_core.g_pe_row[0].g_pe_col[0].u_pe.reg_b[15:0]
+syst_array_core.g_pe_row[0].g_pe_col[1].u_pe.reg_b[15:0]
+syst_array_core.g_pe_row[1].g_pe_col[0].u_pe.reg_b[15:0]
+syst_array_core.g_pe_row[1].g_pe_col[1].u_pe.reg_b[15:0]
+[pattern_trace] 1
+[pattern_trace] 0

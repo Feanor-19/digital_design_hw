@@ -27,3 +27,6 @@ From the task's directory under `tasks/`, use the following commands.
 
 Build artifacts are stored under `work/`.
 
+## Misc notes
+
+- Synchronous reset is used for control logic in accordance with AMD/Xilinx recommendations for Zynq-7000 SoCs (UG949, “Synchronous Reset vs. Asynchronous Reset”).
