@@ -1,0 +1,81 @@
+[*]
+[*] GTKWave Analyzer v3.3.116 (w)1999-2023 BSI
+[*] Tue Dec  8 12:33:14 2026
+[*]
+[dumpfile] "/home/feanor19/Baikal/homework/digital_design_hw/work/cocotb/03_syst_array/waves.fst"
+[dumpfile_mtime] "Tue Dec  8 12:29:06 2026"
+[dumpfile_size] 11156
+[savefile] "/home/feanor19/Baikal/homework/digital_design_hw/tasks/03_syst_array/waves.gtkw"
+[timestart] 0
+[size] 1920 1001
+[pos] -27 -24
+*-12.000000 10500 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[treeopen] syst_array_core_rv.
+[sst_width] 278
+[signals_width] 214
+[sst_expanded] 1
+[sst_vpaned_height] 297
+@28
+syst_array_core_rv.clk
+@200
+-
+@22
+syst_array_core_rv.i_b_row[0][15:0]
+syst_array_core_rv.i_b_row[1][15:0]
+syst_array_core_rv.i_b_row[2][15:0]
+syst_array_core_rv.i_b_row[3][15:0]
+@28
+syst_array_core_rv.i_b_row_vld
+syst_array_core_rv.o_b_row_rdy
+@200
+-
+@22
+syst_array_core_rv.i_a_row[0][15:0]
+syst_array_core_rv.i_a_row[1][15:0]
+syst_array_core_rv.i_a_row[2][15:0]
+syst_array_core_rv.i_a_row[3][15:0]
+@28
+syst_array_core_rv.i_a_row_vld
+syst_array_core_rv.o_a_row_rdy
+@200
+-
+@22
+syst_array_core_rv.o_c_row[0][15:0]
+syst_array_core_rv.o_c_row[1][15:0]
+syst_array_core_rv.o_c_row[2][15:0]
+syst_array_core_rv.o_c_row[3][15:0]
+@28
+syst_array_core_rv.o_c_row_vld
+syst_array_core_rv.i_c_row_rdy
+@200
+-
+@22
+syst_array_core_rv.credit_cntr[3:0]
+syst_array_core_rv.inflight_rows_cntr[3:0]
+@28
+syst_array_core_rv.sys_arr_load_b_busy
+@200
+-
+@22
+syst_array_core_rv.sys_arr_a_row[0][15:0]
+syst_array_core_rv.sys_arr_a_row[1][15:0]
+syst_array_core_rv.sys_arr_a_row[2][15:0]
+syst_array_core_rv.sys_arr_a_row[3][15:0]
+@28
+syst_array_core_rv.sys_arr_a_row_vld
+@22
+syst_array_core_rv.sys_arr_b_row[0][15:0]
+syst_array_core_rv.sys_arr_b_row[1][15:0]
+syst_array_core_rv.sys_arr_b_row[2][15:0]
+syst_array_core_rv.sys_arr_b_row[3][15:0]
+@28
+syst_array_core_rv.sys_arr_b_row_vld
+@22
+syst_array_core_rv.sys_arr_c_row[0][15:0]
+syst_array_core_rv.sys_arr_c_row[1][15:0]
+syst_array_core_rv.sys_arr_c_row[2][15:0]
+syst_array_core_rv.sys_arr_c_row[3][15:0]
+@28
+syst_array_core_rv.sys_arr_c_row_vld
+[pattern_trace] 1
+[pattern_trace] 0
