@@ -2,16 +2,13 @@ import random
 
 import cocotb
 
+from syst_array import identity_matrix, random_row
 from tb import TB
 
 
 NUM_RANDOM_STEPS = 1000
 MAX_ROW_IDLE = 3
 TEST_TIMEOUT_US = 100
-
-
-def identity_matrix(n):
-    return [[int(i == j) for j in range(n)] for i in range(n)]
 
 
 @cocotb.test(timeout_time=TEST_TIMEOUT_US, timeout_unit="us")
@@ -90,7 +87,7 @@ async def test_random_traffic(dut):
     )
 
     def random_rows(count):
-        return [[rng.getrandbits(tb.width) for _ in range(tb.n)] for _ in range(count)]
+        return [random_row(rng, tb.n, tb.width) for _ in range(count)]
 
     try:
         await tb.send_rows("B", random_rows(tb.n))

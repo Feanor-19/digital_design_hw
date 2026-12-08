@@ -1,15 +1,9 @@
-from collections import Counter, deque
+from collections import Counter
 from dataclasses import dataclass, field
 
 from cocotb.clock import Clock
 from cocotb.triggers import ClockCycles, FallingEdge, ReadOnly, RisingEdge, Timer
-
-
-CLK_PERIOD_PS = 1000
-
-
-def read_row(port):
-    return [int(port[j].value) for j in range(len(port))]
+from syst_array import CLK_PERIOD_PS, SystArrayModel, pack_row, unpack_row
 
 
 @dataclass
@@ -30,11 +24,10 @@ class SystArrayStats:
 class TB:
     def __init__(self, dut):
         self.dut = dut
-        self.n = len(dut.i_a_row)
-        self.width = len(dut.i_a_row[0])
-        self.mask = (1 << self.width) - 1
-        self.b_rows = deque(maxlen=self.n)
-        self.expected = deque()
+        self.n = int(dut.ARR_SIZE.value)
+        self.width = int(dut.DATA_W.value)
+        self.model = SystArrayModel(self.n, self.width)
+        self.mask = self.model.mask
         self.first_c_mismatch = None
         self.stats = SystArrayStats()
 
@@ -50,12 +43,17 @@ class TB:
         dut.rst_n.value = 0
         dut.i_a_row_vld.value = 0
         dut.i_b_row_vld.value = 0
-        dut.i_a_row.value = [0] * self.n
-        dut.i_b_row.value = [0] * self.n
+        dut.i_a_row.value = 0
+        dut.i_b_row.value = 0
         Clock(dut.clk, CLK_PERIOD_PS, unit="ps").start(start_high=False)
         await ClockCycles(dut.clk, 5)
         await FallingEdge(dut.clk)
         dut.rst_n.value = 1
+
+    def _sample_row(self, port, valid):
+        if not int(valid.value):
+            return None
+        return unpack_row(int(port.value), self.n, self.width)
 
     def _record_input(self, kind):
         # Record transitions and gaps once per accepted A or B row.
@@ -82,9 +80,8 @@ class TB:
         """Advance from one falling edge to the next and return whether an input row transferred."""
         dut = self.dut
         dut.i_b_row_vld.value = int(kind == "B")
-        for j in range(self.n):
-            dut.i_a_row[j].value = row[j] if kind == "A" else 0
-            dut.i_b_row[j].value = row[j] if kind == "B" else 0
+        dut.i_a_row.value = pack_row(row, self.width) if kind == "A" else 0
+        dut.i_b_row.value = pack_row(row, self.width) if kind == "B" else 0
 
         if kind == "A":
             # Let busy settle after B valid drops, with time left before the sampling edge.
@@ -96,9 +93,9 @@ class TB:
         # Snapshot settled ports before the rising edge can change the output.
         await ReadOnly()
         busy = bool(dut.o_load_b_busy.value)
-        a = read_row(dut.i_a_row) if int(dut.i_a_row_vld.value) else None
-        b = read_row(dut.i_b_row) if int(dut.i_b_row_vld.value) else None
-        c = read_row(dut.o_c_row) if int(dut.o_c_row_vld.value) else None
+        a = self._sample_row(dut.i_a_row, dut.i_a_row_vld)
+        b = self._sample_row(dut.i_b_row, dut.i_b_row_vld)
+        c = self._sample_row(dut.o_c_row, dut.o_c_row_vld)
         await RisingEdge(dut.clk)
         stats = self.stats
         stats.cycles += 1
@@ -111,16 +108,12 @@ class TB:
         if a is not None:
             assert b is None, f"Cycle {cycle}, both input valids asserted"
             assert not busy, f"Cycle {cycle}, A valid while o_load_b_busy is high"
-            assert len(self.b_rows) == self.n, f"Cycle {cycle}, A before {self.n} B rows"
+            assert len(self.model.b_rows) == self.n, f"Cycle {cycle}, A before {self.n} B rows"
             self._record_input("A")
-            result = [
-                sum(x * y for x, y in zip(a, column)) & self.mask
-                for column in zip(*self.b_rows)
-            ]
-            self.expected.append(result)
+            self.model.accept_a(a)
         elif b is not None:
-            assert not self.expected, f"Cycle {cycle}, B while C rows are pending"
-            self.b_rows.appendleft(b)
+            assert not self.model.expected, f"Cycle {cycle}, B while C rows are pending"
+            self.model.accept_b(b)
             self.b_run_length += 1
             self._record_input("B")
         else:
@@ -131,8 +124,8 @@ class TB:
             index = stats.rows["C"]
             stats.rows["C"] += 1
             self.last_c_cycle = cycle
-            assert self.expected, f"Cycle {cycle}, unexpected C row {index}, got {c}"
-            expected = self.expected.popleft()
+            assert self.model.expected, f"Cycle {cycle}, unexpected C row {index}, got {c}"
+            expected = self.model.expected.popleft()
             # Keep the first failure while the remaining traffic exercises the row gaps.
             if c != expected and self.first_c_mismatch is None:
                 self.first_c_mismatch = (
@@ -143,7 +136,7 @@ class TB:
         return a is not None or b is not None
 
     async def drain(self):
-        while self.expected:
+        while self.model.expected:
             await self.tick()
 
     async def send_rows(self, kind, rows, gaps=None):

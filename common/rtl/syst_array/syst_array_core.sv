@@ -5,34 +5,34 @@ module syst_array_core #(
   input  logic clk,
   input  logic rst_n,
 
-  input  logic [DATA_W-1:0] i_a_row [ARR_SIZE],
-  input  logic              i_a_row_vld,
+  input  logic [ARR_SIZE-1:0][DATA_W-1:0] i_a_row,
+  input  logic                            i_a_row_vld,
 
-  input  logic [DATA_W-1:0] i_b_row [ARR_SIZE],
-  input  logic              i_b_row_vld,
-  output logic              o_load_b_busy,
+  input  logic [ARR_SIZE-1:0][DATA_W-1:0] i_b_row,
+  input  logic                            i_b_row_vld,
+  output logic                            o_load_b_busy,
 
-  output logic [DATA_W-1:0] o_c_row [ARR_SIZE],
-  output logic              o_c_row_vld
+  output logic [ARR_SIZE-1:0][DATA_W-1:0] o_c_row,
+  output logic                            o_c_row_vld
 );
 
-logic [DATA_W-1:0] pe_i_a         [ARR_SIZE][ARR_SIZE];
-logic              pe_i_a_vld     [ARR_SIZE][ARR_SIZE];
-logic [DATA_W-1:0] pe_i_up        [ARR_SIZE][ARR_SIZE];
-logic              pe_i_up_vld    [ARR_SIZE][ARR_SIZE];
-logic              pe_i_shift_vld [ARR_SIZE][ARR_SIZE];
-logic              pe_o_shift_vld [ARR_SIZE][ARR_SIZE];
-logic [DATA_W-1:0] pe_o_a         [ARR_SIZE][ARR_SIZE];
-logic              pe_o_a_vld     [ARR_SIZE][ARR_SIZE];
-logic [DATA_W-1:0] pe_o_dn        [ARR_SIZE][ARR_SIZE];
-logic              pe_o_dn_vld    [ARR_SIZE][ARR_SIZE];
+logic [ARR_SIZE-1:0][ARR_SIZE-1:0] [DATA_W-1:0] pe_i_a;
+logic [ARR_SIZE-1:0][ARR_SIZE-1:0]              pe_i_a_vld;
+logic [ARR_SIZE-1:0][ARR_SIZE-1:0] [DATA_W-1:0] pe_i_up;
+logic [ARR_SIZE-1:0][ARR_SIZE-1:0]              pe_i_up_vld;
+logic [ARR_SIZE-1:0][ARR_SIZE-1:0]              pe_i_shift_vld;
+logic [ARR_SIZE-1:0][ARR_SIZE-1:0]              pe_o_shift_vld;
+logic [ARR_SIZE-1:0][ARR_SIZE-1:0] [DATA_W-1:0] pe_o_a;
+logic [ARR_SIZE-1:0][ARR_SIZE-1:0]              pe_o_a_vld;
+logic [ARR_SIZE-1:0][ARR_SIZE-1:0] [DATA_W-1:0] pe_o_dn;
+logic [ARR_SIZE-1:0][ARR_SIZE-1:0]              pe_o_dn_vld;
 
-logic [DATA_W-1:0] reg_a_row [ARR_SIZE];
-logic              reg_a_row_vld;
+logic [ARR_SIZE-1:0] [DATA_W-1:0] reg_a_row;
+logic                             reg_a_row_vld;
 
-logic [DATA_W-1:0] reg_b_row     [ARR_SIZE];
-logic [DATA_W-1:0] pe_in_b_row   [ARR_SIZE];
-logic              reg_shift_vld [ARR_SIZE];
+logic [ARR_SIZE-1:0] [DATA_W-1:0] reg_b_row;
+logic [ARR_SIZE-1:0] [DATA_W-1:0] pe_in_b_row;
+logic [ARR_SIZE-1:0]              reg_shift_vld;
 
 logic [ARR_SIZE-1:0] reg_c_row_vld_by_elem;
 

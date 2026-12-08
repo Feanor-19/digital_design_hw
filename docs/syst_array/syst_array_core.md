@@ -3,7 +3,8 @@
 ## Row and matrix semantics
 
 `syst_array_core` multiplies each input row of A by the current `N × N`
-matrix B, where `N = ARR_SIZE`. Each row port carries `N` unsigned
+matrix B, where `N = ARR_SIZE`. Supported sizes are powers of two starting
+at 2. Each row port carries `N` unsigned
 `DATA_W`-bit elements. Lane `j` is column `j`. Output lane `j` contains the
 low `DATA_W` bits of the dot product of the input row with column `j` of B.
 
