@@ -7,7 +7,7 @@ TASK_COCOTB_DIR := $(TASK_DIR)/cocotb
 
 TOP_MODULE_NAME := axis_fifo
 RTL_SRCS := $(TASK_DIR)/rtl/axis_fifo.sv \
-			$(COMMON_DIR)/rtl/fifo.sv
+			$(COMMON_DIR)/rtl/misc/fifo.sv
 COCOTB_TEST_MODULES := test_axis_fifo
 
 export LOG2_FIFO_DEPTH ?= 4

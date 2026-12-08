@@ -5,11 +5,14 @@ PROJECT_ROOT := $(abspath $(TASK_DIR)/../..)
 COMMON_DIR := $(PROJECT_ROOT)/common
 TASK_COCOTB_DIR := $(TASK_DIR)/cocotb
 
+COMMON_RTL_SYST_DIR := $(COMMON_DIR)/rtl/syst_array
+COMMON_RTL_MISC_DIR := $(COMMON_DIR)/rtl/misc
+
 TOP_MODULE_NAME := syst_array_core
-RTL_SRCS := $(COMMON_DIR)/rtl/syst_array_core.sv \
-			$(COMMON_DIR)/rtl/pe.sv				 \
-			$(COMMON_DIR)/rtl/up_dn_cntr.sv		 \
-			$(COMMON_DIR)/rtl/delay_ff.sv
+RTL_SRCS := $(COMMON_RTL_SYST_DIR)/syst_array_core.sv \
+			$(COMMON_RTL_SYST_DIR)/pe.sv              \
+			$(COMMON_RTL_MISC_DIR)/up_dn_cntr.sv      \
+			$(COMMON_RTL_MISC_DIR)/delay_ff.sv
 COCOTB_TEST_MODULES := test_syst_array
 
 export DATA_W   ?= 16

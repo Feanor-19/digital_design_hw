@@ -30,7 +30,7 @@ assign o_wr_full = (rd_ptr[ADDRW-1:0] == wr_ptr[ADDRW-1:0])
 
 assign o_rd_data = r[rd_ptr[ADDRW-1:0]];
 
-always_ff @(posedge clk, negedge rst_n) begin
+always_ff @(posedge clk) begin
   if (!rst_n) begin
     for (int i = 0; i < DEPTH; i++) begin
       r[i] <= '0;

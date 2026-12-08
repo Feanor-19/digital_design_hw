@@ -5,7 +5,7 @@ PROJECT_ROOT := $(abspath $(TASK_DIR)/../..)
 COMMON_DIR := $(PROJECT_ROOT)/common
 
 TOP_MODULE_NAME := tb
-RTL_SRCS := $(TASK_DIR)/rtl/cntr.sv
+RTL_SRCS := $(COMMON_DIR)/rtl/misc/cntr.sv
 TB_SRCS := $(TASK_DIR)/tb/tb.sv
 TB_INCS := $(COMMON_DIR)/tb
 
