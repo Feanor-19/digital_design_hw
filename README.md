@@ -1,5 +1,7 @@
 # Digital Design Homework
 
+See the [systolic array module contracts](docs/syst_array/README.md).
+
 ## Setup
 
 Install GNU Make, a C++ compiler, and Verilator 5.036 or newer. Install GTKWave

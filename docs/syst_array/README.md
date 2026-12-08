@@ -1,0 +1,5 @@
+# Systolic array module contracts
+
+| Module contract | Purpose |
+| --- | --- |
+| [syst_array_core](syst_array_core.md) | Multiplies each A row by the loaded B matrix through a valid-only interface. |
