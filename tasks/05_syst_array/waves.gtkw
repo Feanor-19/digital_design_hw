@@ -1,0 +1,134 @@
+[*]
+[*] GTKWave Analyzer v3.3.116 (w)1999-2023 BSI
+[*] Fri Dec 11 16:15:20 2026
+[*]
+[dumpfile] "/home/feanor19/Baikal/homework/digital_design_hw/work/cocotb/05_syst_array_4x16-a32-r8-id6-b4-fifo0x0/waves.fst"
+[dumpfile_mtime] "Fri Dec 11 16:12:48 2026"
+[dumpfile_size] 23606
+[savefile] "/home/feanor19/Baikal/homework/digital_design_hw/tasks/05_syst_array/waves.gtkw"
+[timestart] 0
+[size] 1920 1001
+[pos] -1 -1
+*-15.099998 41000 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[treeopen] axi4_master_top_tb.
+[treeopen] axi4_master_top_tb.dut.
+[treeopen] axi4_master_top_tb.dut.u_axi4_master_wr.
+[sst_width] 333
+[signals_width] 348
+[sst_expanded] 1
+[sst_vpaned_height] 297
+@28
+$rootio.clk
+$rootio.rst_n
+@200
+-
+@28
+$rootio.i_cmd_start
+@22
+$rootio.i_cmd_addr_a[31:0]
+$rootio.i_cmd_addr_b[31:0]
+$rootio.i_cmd_addr_c[31:0]
+@24
+$rootio.i_cmd_num_rows[7:0]
+@28
+$rootio.o_cmd_done
+@200
+-
+@28
+axi4_master_top_tb.dut.u_axi4_master_rd.reg_cmd_valid
+@22
+axi4_master_top_tb.dut.u_axi4_master_rd.reg_cmd_addr_a[31:0]
+axi4_master_top_tb.dut.u_axi4_master_rd.reg_cmd_addr_b[31:0]
+@24
+axi4_master_top_tb.dut.u_axi4_master_rd.reg_cmd_num_rows[7:0]
+@200
+-
+@28
+axi4_master_top_tb.dut.u_axi4_master_rd.reg_reading_a_not_b
+axi4_master_top_tb.dut.u_axi4_master_rd.reg_start_not_work
+axi4_master_top_tb.dut.u_axi4_master_rd.reg_load_b_active
+@200
+-
+@28
+axi4_master_top_tb.dut.u_axi4_master_rd.u_axi4_addr_ctrl.reg_ctrl_cmd_vaild
+@22
+axi4_master_top_tb.dut.u_axi4_master_rd.u_axi4_addr_ctrl.reg_ctrl_cmd_addr[31:0]
+@24
+axi4_master_top_tb.dut.u_axi4_master_rd.u_axi4_addr_ctrl.reg_ctrl_cmd_num_rows[7:0]
+axi4_master_top_tb.dut.u_axi4_master_rd.u_axi4_addr_ctrl.ax_fire_cntr[4:0]
+@28
+axi4_master_top_tb.dut.u_axi4_master_rd.u_axi4_addr_ctrl.reg_all_ax_issued
+@200
+-
+@28
+axi4_master_top_tb.dut.m_axi_arready
+axi4_master_top_tb.dut.m_axi_arvalid
+@22
+axi4_master_top_tb.dut.m_axi_araddr[31:0]
+axi4_master_top_tb.dut.m_axi_arlen[3:0]
+@200
+-
+@24
+axi4_master_top_tb.dut.u_axi4_master_rd.u_axi4_addr_ctrl.i_guaranteed_new_x_beats[7:0]
+axi4_master_top_tb.dut.u_axi4_master_rd.u_axi4_addr_ctrl.o_promised_x_beats[7:0]
+@200
+-
+@28
+axi4_master_top_tb.dut.m_axi_rready
+axi4_master_top_tb.dut.m_axi_rvalid
+@22
+axi4_master_top_tb.dut.m_axi_rdata[63:0]
+@28
+axi4_master_top_tb.dut.u_axi4_master_rd.m_axi_rlast
+@200
+-
+@28
+axi4_master_top_tb.dut.u_axi4_master_rd.reg_cur_b_row_idx[1:0]
+axi4_master_top_tb.dut.u_axi4_master_rd.reading_last_b_row
+axi4_master_top_tb.dut.u_axi4_master_rd.loading_last_b_row
+@200
+-
+@28
+axi4_master_top_tb.dut.u_axi4_master_rd.o_core_b_row_vld
+axi4_master_top_tb.dut.u_axi4_master_rd.i_core_b_row_rdy
+@200
+-
+@28
+axi4_master_top_tb.dut.u_axi4_master_rd.o_core_a_row_vld
+axi4_master_top_tb.dut.u_axi4_master_rd.i_core_a_row_rdy
+@200
+-
+@28
+axi4_master_top_tb.dut.u_axi4_master_wr.i_core_c_row_vld
+axi4_master_top_tb.dut.u_axi4_master_wr.o_core_c_row_rdy
+@200
+-
+@28
+axi4_master_top_tb.dut.m_axi_awvalid
+axi4_master_top_tb.dut.m_axi_awready
+@22
+axi4_master_top_tb.dut.m_axi_awaddr[31:0]
+axi4_master_top_tb.dut.m_axi_awlen[3:0]
+@200
+-
+@29
+axi4_master_top_tb.dut.m_axi_wvalid
+@28
+axi4_master_top_tb.dut.m_axi_wready
+@22
+axi4_master_top_tb.dut.m_axi_wdata[63:0]
+@28
+axi4_master_top_tb.dut.m_axi_wlast
+@200
+-
+@24
+axi4_master_top_tb.dut.u_axi4_master_wr.u_axi4_addr_ctrl.i_guaranteed_new_x_beats[7:0]
+axi4_master_top_tb.dut.u_axi4_master_wr.u_axi4_addr_ctrl.o_promised_x_beats[7:0]
+axi4_master_top_tb.dut.u_axi4_master_wr.w_fire_cntr[7:0]
+@200
+-
+@28
+axi4_master_top_tb.dut.u_axi4_master_wr.m_axi_bvalid
+axi4_master_top_tb.dut.u_axi4_master_wr.m_axi_bready
+[pattern_trace] 1
+[pattern_trace] 0
