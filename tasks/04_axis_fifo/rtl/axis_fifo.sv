@@ -33,8 +33,8 @@ fifo #(
   .o_rd_empty (rd_empty)
 );
 
-assign wr_en = s_axis_tvalid & s_axis_tready;
-assign rd_en = m_axis_tvalid & m_axis_tready;
+assign wr_en = s_axis_tvalid && s_axis_tready;
+assign rd_en = m_axis_tvalid && m_axis_tready;
 
 assign s_axis_tready = ~wr_full;
 assign m_axis_tvalid = ~rd_empty;

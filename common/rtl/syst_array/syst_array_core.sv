@@ -91,7 +91,7 @@ for (genvar idx = 0; idx < ARR_SIZE; idx++) begin: g_down_row
 
 end
 
-assign o_c_row_vld = &reg_c_row_vld_by_elem & reset_done;
+assign o_c_row_vld = &reg_c_row_vld_by_elem && reset_done;
 
 for (genvar idx = 0; idx < ARR_SIZE; idx++) begin: g_top_row
 

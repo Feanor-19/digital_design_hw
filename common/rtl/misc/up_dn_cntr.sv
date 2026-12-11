@@ -15,9 +15,9 @@ module up_dn_cntr #(
 logic [WIDTH-1:0] new_val;
 
 always_comb begin
-  if (i_up & ~i_dn & o_val != WIDTH'(MAX)) begin
+  if (i_up && ~i_dn && o_val != WIDTH'(MAX)) begin
     new_val = o_val + 1;
-  end else if (i_dn & ~i_up & o_val != '0) begin
+  end else if (i_dn && ~i_up && o_val != '0) begin
     new_val = o_val - 1;
   end else begin
     new_val = o_val;

@@ -45,9 +45,9 @@ logic                         inflight_rows_cntr_dn;
 logic fifo_o_rd_empty;
 logic fifo_i_rd_en;
 
-assign a_row_handshake = i_a_row_vld & o_a_row_rdy;
-assign b_row_handshake = i_b_row_vld & o_b_row_rdy;
-assign c_row_handshake = o_c_row_vld & i_c_row_rdy;
+assign a_row_handshake = i_a_row_vld && o_a_row_rdy;
+assign b_row_handshake = i_b_row_vld && o_b_row_rdy;
+assign c_row_handshake = o_c_row_vld && i_c_row_rdy;
 
 up_dn_cntr #(
   .MAX     (CREDIT_CNTR_MAX),
@@ -64,8 +64,8 @@ up_dn_cntr #(
 assign credit_cntr_up = fifo_i_rd_en;
 assign credit_cntr_dn = a_row_handshake;
 
-assign o_a_row_rdy = ((credit_cntr != 0) | ((credit_cntr == 0) & credit_cntr_up))
-                   & ~sys_arr_load_b_busy;
+assign o_a_row_rdy = ((credit_cntr != 0) || ((credit_cntr == 0) && credit_cntr_up))
+                   && ~sys_arr_load_b_busy;
 
 up_dn_cntr #(
   .MAX     (CREDIT_CNTR_MAX),
@@ -83,7 +83,7 @@ assign inflight_rows_cntr_up = a_row_handshake;
 assign inflight_rows_cntr_dn = sys_arr_c_row_vld;
 
 assign o_b_row_rdy = (inflight_rows_cntr == 0)
-                   | ((inflight_rows_cntr == 1) & inflight_rows_cntr_dn);
+                   || ((inflight_rows_cntr == 1) && inflight_rows_cntr_dn);
 
 assign sys_arr_a_row     = i_a_row;
 assign sys_arr_a_row_vld = a_row_handshake;

@@ -40,7 +40,7 @@ always_ff @(posedge clk) begin
 end
 
 always_ff @(posedge clk) begin
-  reg_psum_vld <= i_a_vld & i_up_vld;
+  reg_psum_vld <= i_a_vld && i_up_vld;
 end
 
 always_ff @(posedge clk) begin
