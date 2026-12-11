@@ -18,7 +18,7 @@ module syst_array_core_rv #(
   input  logic                             i_c_row_rdy
 );
 
-localparam CREDIT_CNTR_MAX   = 2*ARR_SIZE;
+localparam CREDIT_CNTR_MAX   = 2*ARR_SIZE + 1;
 localparam CREDIT_CNTR_WIDTH = $clog2(CREDIT_CNTR_MAX+1);
 localparam FIFO_DEPTH        = CREDIT_CNTR_MAX;
 

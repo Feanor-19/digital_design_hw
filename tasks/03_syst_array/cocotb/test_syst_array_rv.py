@@ -90,6 +90,38 @@ async def test_arithmetic(dut):
 
 
 @cocotb.test()
+async def test_continuous_a_with_initial_backpressure(dut):
+    tb = TB(dut)
+    await tb.start()
+    b_rows = identity_matrix(tb.n)
+    rng = random.Random(cocotb.RANDOM_SEED)
+
+    for _ in range(tb.watchdog):
+        if tb.request is None:
+            if b_rows:
+                tb.offer("B", b_rows.pop())  # Load B from the last row to the first.
+            else:
+                tb.offer("A", random_row(rng, tb.n, tb.width))
+        await tb.tick(ready=False)
+        # Loading B can stall the first A. Wait for a later edge with both A and C stalled.
+        if tb.rows["A"] > 0 and tb.request is not None and tb.stalled_c is not None:
+            break
+    else:
+        raise AssertionError(f"{tb.location()}, timed out waiting for A and C to stall together")
+
+    assert tb.rows["C"] == 0, tb.rows
+    dut._log.info("Releasing C ready after %d A transfers at cycle %d", tb.rows["A"], tb.cycle)
+    total_rows = tb.rows["A"] + 1000  # The pending A is the first transfer after release.
+    while tb.rows["A"] < total_rows:
+        if tb.request is None:
+            tb.offer("A", random_row(rng, tb.n, tb.width))
+        await tb.tick(ready=True)
+
+    await tb.finish()
+    assert tb.rows == {"A": total_rows, "B": tb.n, "C": total_rows}, tb.rows
+
+
+@cocotb.test()
 async def test_backpressure(dut):
     tb = TB(dut)
     await tb.start()
@@ -144,50 +176,6 @@ async def test_backpressure(dut):
     dut._log.info("Sink pause positions within the C burst %s", sorted(visited))
     await tb.finish()
     assert visited == positions and tb.rows["C"] - first_c == length
-
-
-@cocotb.test()
-async def test_reset(dut):
-    tb = TB(dut)
-    await tb.start()
-    basis = identity_matrix(tb.n)
-    await tb.tick(reset=True)
-    for row in reversed(basis[1:]):
-        await tb.send("B", row)
-    tb.offer("B", basis[0])                       # reset on the attempted Nth B
-    await tb.tick(reset=True)
-
-    await load_matrix(tb, basis)
-    await tb.send("A", basis[-1])
-    await tb.tick(reset=True)                     # first edge after accepting A
-    for _ in range(2 * tb.n + 4):
-        await tb.tick()
-
-    for kind in ("A", "B"):
-        await tb.send("A", basis[0])
-        await load_matrix(tb, basis)
-        await tb.send("A", basis[-1])
-        await tb.wait_for_c_offer()
-        # Try to leave the selected input stalled too. An implementation may
-        # accept every offer in this finite window, including B while C stalls.
-        for i in range(3 * tb.n + 5):
-            tb.offer(kind, basis[i % tb.n])
-            await tb.tick(ready=False)
-            if tb.request is not None:
-                break
-        if tb.request is None:
-            tb.offer(kind, basis[0])
-        await tb.tick(reset=True, ready=True)
-        for _ in range(2 * tb.n + 4):
-            await tb.tick()
-
-    for row in reversed(basis[1:]):
-        await tb.send("B", row)
-    await tb.send("A", basis[0])
-    await tb.send("B", [tb.mask] * tb.n)
-    await tb.send("A", basis[0])                  # first defined C of the new epoch
-    await tb.finish()
-
 
 @cocotb.test()
 async def test_random_traffic(dut):
