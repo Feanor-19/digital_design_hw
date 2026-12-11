@@ -3,10 +3,11 @@ import random
 from itertools import cycle, product, repeat
 
 import cocotb
+from cocotbext.axi import AxiResp
 
 from matrices import Geometry, directed_matrices, matrix_bytes, prepare
 from syst_array import random_row
-from tb import IDLE_OBSERVATION_CYCLES, TB
+from tb import AXI_ERRORS, IDLE_OBSERVATION_CYCLES, TB
 
 
 # Discover concrete single-command cases from the elaborated parameters.
@@ -207,6 +208,30 @@ async def test_consecutive_commands(dut):
     await tb.finish(commands=3)
 
 
+@cocotb.test()
+async def test_command_error_responses(dut):
+    tb = TB(dut)
+    await tb.start()
+    rows = min(G.burst + 1, MAX_ROWS)
+    for matrix, code in product("ABC", AXI_ERRORS):
+        count = G.n if matrix == "B" else rows
+        row = 0 if code == AxiResp.SLVERR else count - 1
+        await tb.issue(tb.directed(rows), faults=[(matrix, row, code)])
+        await tb.wait_done()
+        assert tb.observed_resp == tb.error_masks[matrix], (
+            f"{matrix} {code.name} produced error mask {tb.observed_resp:#x}")
+
+    # Fault the first row of each matrix. Later OKAY responses must preserve
+    # each observed error, even when the master chooses to skip some accesses.
+    faults = [("A", 0, AxiResp.DECERR), ("B", 0, AxiResp.SLVERR), ("C", 0, AxiResp.DECERR)]
+    await tb.issue(tb.directed(rows), faults=faults)
+    done = await tb.wait_done()
+    dut._log.info("Combined AXI fault command reported o_cmd_resp=%#x", tb.observed_resp)
+    await tb.issue(tb.directed(rows, variant=G.n))
+    assert tb.started_at == done + 1
+    await tb.finish(commands=3 * len(AXI_ERRORS) + 2)
+
+
 def random_pauses(rng, max_run):
     while True:
         for paused in (False, True):
@@ -221,6 +246,7 @@ async def test_random_commands(dut):
     assert count >= 2, "TB_RANDOM_COMMANDS must exercise a sequence of at least two commands"
     seed = cocotb.RANDOM_SEED
     rng = random.Random(seed)
+    fault_rng = random.Random(f"{seed}/faults")
     for name, channel in tb.slave.items():
         channel.set_pause_generator(random_pauses(random.Random(f"{seed}/{name}"), max(G.n, G.burst)))
     for index in range(count):
@@ -231,6 +257,12 @@ async def test_random_commands(dut):
         bases = G.random_layout((rows, G.n, rows), rng)
         a = [random_row(rng, G.n, G.width) for _ in range(rows)]
         b = [random_row(rng, G.n, G.width) for _ in range(G.n)]
-        await tb.issue(prepare(tb.ram, G, bases, a, b))
+        # Include a clean command and a fault even in the shortest sequence.
+        faults = []
+        if index == 1 or (index > 1 and fault_rng.getrandbits(1)):
+            for matrix in fault_rng.sample("ABC", fault_rng.randint(1, 3)):
+                matrix_rows = G.n if matrix == "B" else rows
+                faults.append((matrix, fault_rng.randrange(matrix_rows), fault_rng.choice(AXI_ERRORS)))
+        await tb.issue(prepare(tb.ram, G, bases, a, b), faults=faults)
         await tb.wait_done()
     await tb.finish(commands=count)

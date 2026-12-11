@@ -1,4 +1,4 @@
-// NOTE: AXI errors not yet supported
+`include "syst_array_inc.svh"
 
 module axi4_master_wr #(
   parameter ARR_DATA_W            = 16,
@@ -15,10 +15,11 @@ module axi4_master_wr #(
   input  logic clk,
   input  logic rst_n,
 
-  input  logic                  i_cmd_start,
-  input  logic [ADDR_W-1:0]     i_cmd_addr,
-  input  logic [NUM_ROWS_W-1:0] i_cmd_num_rows,
-  output logic                  o_cmd_done,
+  input  logic                   i_cmd_start,
+  input  logic [ADDR_W-1:0]      i_cmd_addr,
+  input  logic [NUM_ROWS_W-1:0]  i_cmd_num_rows,
+  output logic                   o_cmd_done,
+  output logic [`CMD_RESP_W-1:0] o_cmd_resp,
 
   input  logic [ARR_SIZE-1:0] [ARR_DATA_W-1:0] i_core_c_row,
   input  logic                                 i_core_c_row_vld,
@@ -50,6 +51,8 @@ localparam MAX_BURST_LEN = 2 ** LOG2_MAX_BURST_LEN;
 localparam AW_FIRE_CNTR_W = ((NUM_ROWS_W <= LOG2_MAX_BURST_LEN) ? 1 : (NUM_ROWS_W - LOG2_MAX_BURST_LEN + 1));
 localparam B_FIRE_CNTR_W  = AW_FIRE_CNTR_W;
 
+localparam AXI_BRESP_OKAY = 2'b00;
+
 logic fifo_wr_en;
 logic fifo_wr_full;
 logic fifo_rd_en;
@@ -70,6 +73,8 @@ logic [AW_FIRE_CNTR_W-1:0] ctrl_o_aw_fire_cntr;
 logic [NUM_ROWS_W-1:0]    core_fire_cntr;
 logic [NUM_ROWS_W-1:0]    w_fire_cntr;
 logic [B_FIRE_CNTR_W-1:0] b_fire_cntr;
+
+logic reg_bresp_err;
 
 assign core_fire = i_core_c_row_vld && o_core_c_row_rdy;
 assign w_fire    = m_axi_wvalid     && m_axi_wready;
@@ -156,5 +161,15 @@ assign m_axi_wlast = (w_fire_cntr == (reg_cmd_num_rows - 'd1))
 assign m_axi_bready = 1'b1;
 
 assign o_cmd_done = reg_cmd_valid && ctrl_o_all_aw_issued && (b_fire_cntr == ctrl_o_aw_fire_cntr);
+
+always_ff @(posedge clk) begin
+  if (!rst_n || i_cmd_start) begin
+    reg_bresp_err <= 1'b0;
+  end else begin
+    reg_bresp_err <= reg_bresp_err || (b_fire && m_axi_bresp != AXI_BRESP_OKAY);
+  end
+end
+
+assign o_cmd_resp = (reg_bresp_err ? `CMD_RESP_ERR_WR_C : {`CMD_RESP_W{1'b0}});
 
 endmodule

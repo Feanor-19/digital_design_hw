@@ -1,3 +1,5 @@
+`include "syst_array_inc.svh"
+
 module axi4_master_top_tb #(
   parameter ARR_DATA_W               = 16,
   parameter ARR_SIZE                 = 4,
@@ -11,14 +13,15 @@ module axi4_master_top_tb #(
   localparam AXI_DATA_W = ARR_DATA_W * ARR_SIZE,
   localparam AXI_STRB_W = AXI_DATA_W / 8
 ) (
-  input  logic                  clk,
-  input  logic                  rst_n,
-  input  logic                  i_cmd_start,
-  input  logic [ADDR_W-1:0]     i_cmd_addr_a,
-  input  logic [ADDR_W-1:0]     i_cmd_addr_b,
-  input  logic [ADDR_W-1:0]     i_cmd_addr_c,
-  input  logic [NUM_ROWS_W-1:0] i_cmd_num_rows,
-  output logic                  o_cmd_done,
+  input  logic                   clk,
+  input  logic                   rst_n,
+  input  logic                   i_cmd_start,
+  input  logic [ADDR_W-1:0]      i_cmd_addr_a,
+  input  logic [ADDR_W-1:0]      i_cmd_addr_b,
+  input  logic [ADDR_W-1:0]      i_cmd_addr_c,
+  input  logic [NUM_ROWS_W-1:0]  i_cmd_num_rows,
+  output logic [`CMD_RESP_W-1:0] o_cmd_resp,
+  output logic                   o_cmd_done,
 
   input  logic                  m_axi_arready,
   output logic                  m_axi_arvalid,
@@ -54,6 +57,11 @@ module axi4_master_top_tb #(
   input  logic [AXI_ID_W-1:0]   m_axi_bid,
   input  logic [1:0]            m_axi_bresp
 );
+
+// Make the command response masks available to the cocotb scoreboard.
+localparam CMD_RESP_ERR_RD_A = `CMD_RESP_ERR_RD_A;
+localparam CMD_RESP_ERR_RD_B = `CMD_RESP_ERR_RD_B;
+localparam CMD_RESP_ERR_WR_C = `CMD_RESP_ERR_WR_C;
 
 // cocotbext-axi expects standard 8-bit AxLEN on both address channels.
 logic [3:0] dut_arlen, dut_awlen;

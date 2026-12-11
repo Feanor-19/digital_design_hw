@@ -1,6 +1,6 @@
 # Systolic array AXI4 master
 
-`axi4_master_top` reads A and B from memory over AXI4 and writes
+`axi4_master_top` reads A and B from memory over AXI4 and, on success, writes
 `C = A × B` back to memory. It computes the product with
 [syst_array_core_rv](syst_array_core_rv.md). For supported array sizes
 and element arithmetic, use `DATA_W = ARR_DATA_W` in the core's
@@ -18,12 +18,23 @@ after that edge.
 at a time. After sampling `o_cmd_done=1` on a rising edge, the caller may
 issue the next `i_cmd_start` on the following rising edge or any later one.
 
-The result and completion guarantees apply to successful AXI responses
-(`m_axi_rresp=OKAY` and `m_axi_bresp=OKAY`). With finite stalls and
-response delays, the module pulses `o_cmd_done` exactly once per command,
-after the rising edge on which it accepts the last write response for C
-(`m_axi_bvalid && m_axi_bready`). The completion delay may be any finite
+With finite stalls and response delays, the module pulses `o_cmd_done`
+exactly once per command. The completion delay may be any finite
 number of cycles.
+
+`o_cmd_resp` is valid only while `o_cmd_done` is high. Sample both on
+the same rising edge. Each flag records whether the corresponding
+operation received at least one `SLVERR` or `DECERR` on the R or B
+channel during this command. Several flags can be set together.
+`EXOKAY` is outside this contract. For the mask definitions, see
+[syst_array_inc.svh](../../common/rtl/syst_array/syst_array_inc.svh).
+
+A zero mask means success. C contains the matrix product, and
+`o_cmd_done` follows the rising edge on which the master accepts the
+last write response for C (`m_axi_bvalid && m_axi_bready`). If any flag
+is set, both the contents of C and whether any particular address in C
+was written are unspecified. This includes the case of no writes to C.
+The set of A and B rows read on error is also unspecified.
 
 ## Matrix layout
 
@@ -51,8 +62,9 @@ convention.
 ## Address ranges
 
 Let `L = MAX_BURST_LEN = 2 ** LOG2_MAX_BURST_LEN`. Supported values of
-`LOG2_MAX_BURST_LEN` are 0 through 4 inclusive. Each burst has at most
-`L` beats. Configurations with `L > N` are supported.
+`LOG2_MAX_BURST_LEN` are 1 through 4 inclusive. A value of 0 is
+unsupported. Each burst has at most `L` beats. Configurations with
+`L > N` are supported.
 
 For a matrix with `rows` rows, the allocated byte range is
 `[base, base + rows*S)`. Each matrix must independently satisfy at least

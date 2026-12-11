@@ -1,6 +1,6 @@
 import logging
 import os
-from collections import Counter, defaultdict, deque
+from collections import defaultdict, deque
 
 import cocotb
 from cocotb.clock import Clock
@@ -14,6 +14,48 @@ from syst_array import CLK_PERIOD_PS, unpack_row
 RESET_CYCLES = 3
 IDLE_OBSERVATION_CYCLES = 32
 NO_PROGRESS_CYCLES = 1024  # Simulation watchdog, in cycles without a handshake.
+AXI_ERRORS = (AxiResp.SLVERR, AxiResp.DECERR)
+
+
+class FaultInjectingRam(AxiRam):
+    """Return R/B errors for selected row addresses. Host RAM access stays direct."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.faults = {}
+        self._rresp = self._bresp = AxiResp.OKAY
+        # AxiRam reads each beat before queuing R and writes all strobed byte
+        # ranges of a burst before queuing B. Attach the code before enqueueing.
+        self.read_if.read = self._read_beat
+        self.write_if.write = self._write_bytes
+        self._send_r = self.read_if.r_channel.send
+        self._send_b = self.write_if.b_channel.send
+        self.read_if.r_channel.send = self._send_read_response
+        self.write_if.b_channel.send = self._send_write_response
+
+    def _read_beat(self, address, length):
+        self._rresp = self.faults.get(address, AxiResp.OKAY)
+        if self._rresp != AxiResp.OKAY:
+            return bytes(length)
+        return self.read(address, length)
+
+    def _write_bytes(self, address, data):
+        row = address - address % self.write_if.byte_lanes
+        if row in self.faults:
+            self._bresp = self.faults[row]
+        else:
+            self.write(address, data)
+
+    async def _send_read_response(self, beat):
+        if self._rresp != AxiResp.OKAY:
+            beat.rresp = self._rresp
+        await self._send_r(beat)
+
+    async def _send_write_response(self, response):
+        if self._bresp != AxiResp.OKAY:
+            response.bresp = self._bresp
+            self._bresp = AxiResp.OKAY
+        await self._send_b(response)
 
 
 class Channel:
@@ -36,9 +78,12 @@ class TB:
         self.dut = dut
         self.g = Geometry.from_dut(dut)
         bus = AxiBus.from_prefix(dut, "m_axi")
-        self.ram = AxiRam(bus, dut.clk, dut.rst_n, reset_active_level=False,
-                          size=self.g.memory_size)
+        self.ram = FaultInjectingRam(bus, dut.clk, dut.rst_n, reset_active_level=False,
+                                     size=self.g.memory_size)
         self.ram.read_if.log.setLevel(logging.WARNING)
+        self.error_masks = {"A": int(dut.CMD_RESP_ERR_RD_A.value),
+                            "B": int(dut.CMD_RESP_ERR_RD_B.value),
+                            "C": int(dut.CMD_RESP_ERR_WR_C.value)}
         self.channels = {
             "ar": Channel(bus.read.ar, "ar", "addr len size burst id"),
             "r": Channel(bus.read.r, "r", "id last resp"),
@@ -55,7 +100,7 @@ class TB:
         self.reads = defaultdict(deque)   # RID -> requested beats in issue order
         self.write_addresses = deque()    # W may arrive before its AW
         self.write_data = deque()
-        self.responses = Counter()        # Completed write bursts awaiting BID
+        self.responses = defaultdict(deque)  # BID -> expected responses in burst order
         self.active = None
         self.starts = self.completions = 0
         self.cycle = self.started_at = self.done_at = 0
@@ -101,10 +146,16 @@ class TB:
         self.dut.i_cmd_addr_c.value = c
         self.dut.i_cmd_num_rows.value = rows
 
-    async def issue(self, cmd, *, decoy=None):
+    async def issue(self, cmd, *, decoy=None, faults=()):
+        """Each fault selects a (matrix, row index, AXI error) in a disjoint layout."""
         assert self.active is None
         self.active = cmd
         self.last_b = None
+        self.observed_resp = 0
+        self.partial_write = None
+        self.burst_resp = AxiResp.OKAY
+        self.ram.faults = {getattr(cmd, matrix.lower()) + row * self.g.row_bytes: code
+                           for matrix, row, code in faults}
         self.started_at = self.last_progress = self.cycle + 1
         self.dut._log.info("Issue command %d at cycle %d: %s", self.starts + 1, self.started_at, cmd)
         self.drive_fields(cmd.a, cmd.b, cmd.c, cmd.rows)
@@ -146,10 +197,15 @@ class TB:
         txn_id, last, resp = payload
         assert self.reads[txn_id], self.location(f"R without AR for id={txn_id}")
         cmd, address, expected_last = self.reads[txn_id].popleft()
-        assert last == expected_last and resp == AxiResp.OKAY, self.location(
-            f"R id={txn_id} addr={address:#x} last={last} expected_last={expected_last} resp={resp}")
-        if cmd.b <= address < cmd.b + self.g.n * self.g.row_bytes:
+        expected_resp = self.ram.faults.get(address, AxiResp.OKAY)
+        assert last == expected_last and resp == expected_resp, self.location(
+            f"R id={txn_id} addr={address:#x} last={last} expected_last={expected_last} "
+            f"resp={resp} expected_resp={expected_resp}")
+        is_b = cmd.b <= address < cmd.b + self.g.n * self.g.row_bytes
+        if is_b:
             cmd.b_received.add(address)
+        if resp in AXI_ERRORS:
+            self.observed_resp |= self.error_masks["B" if is_b else "A"]
         self.r_beats += 1
         self.transferred(f"R id={txn_id} addr={address:#x} last={last}")
 
@@ -157,24 +213,22 @@ class TB:
         while self.write_addresses and self.write_data:
             address, txn_id, expected_last = self.write_addresses.popleft()
             strb, last = self.write_data.popleft()
-            assert strb == (1 << self.g.row_bytes) - 1, self.location(
-                f"W addr={address:#x} strb={strb:#x}")
+            if strb != (1 << self.g.row_bytes) - 1 and self.partial_write is None:
+                self.partial_write = self.location(f"W addr={address:#x} strb={strb:#x}")
             assert last == expected_last, self.location(
                 f"W addr={address:#x} last={last} expected={expected_last}")
             self.active.c_written.add(address)
+            if strb and address in self.ram.faults:
+                self.burst_resp = self.ram.faults[address]
             if last:
-                self.responses[txn_id] += 1
+                self.responses[txn_id].append(self.burst_resp)
+                self.burst_resp = AxiResp.OKAY
             self.transferred(f"W addr={address:#x} last={last}")
 
-    def complete(self):
-        cmd = self.active
+    def check_success(self, cmd):
         assert self.last_b is not None and self.last_b < self.cycle, self.location(
             f"done before or on final B handshake, last B cycle={self.last_b}")
-        assert not (self.write_addresses or self.write_data or self.responses), self.location(
-            f"done with {len(self.write_addresses)} pending W beats, {len(self.write_data)} "
-            f"unmatched W beats, pending B responses={dict(self.responses)}")
-        assert "aw" not in self.stalled and "w" not in self.stalled, self.location(
-            "done while a write is still being offered")
+        assert self.partial_write is None, self.partial_write
         assert len(cmd.c_written) == cmd.rows, self.location(
             f"done with {len(cmd.c_written)}/{cmd.rows} C rows written")
         assert len(cmd.b_received) == self.g.n, self.location(
@@ -189,6 +243,21 @@ class TB:
             got = unpack_row(word, self.g.n, self.g.width)
             raise AssertionError(self.location(
                 f"C[{row}] at {cmd.c + offset:#x}, expected {cmd.expected[row]}, got {got}"))
+
+    def complete(self):
+        reported = int(self.dut.o_cmd_resp.value)
+        assert reported == self.observed_resp, self.location(
+            f"o_cmd_resp={reported:#x}, expected {self.observed_resp:#x} from accepted R/B responses")
+        assert not self.ram.faults or self.observed_resp, self.location(
+            f"none of the requested AXI errors were exercised: {self.ram.faults}")
+        assert not any(self.reads.values()), self.location("done with outstanding R beats")
+        assert not (self.write_addresses or self.write_data or self.responses), self.location(
+            f"done with {len(self.write_addresses)} pending W beats, {len(self.write_data)} "
+            f"unmatched W beats, pending B responses={dict(self.responses)}")
+        assert "aw" not in self.stalled and "w" not in self.stalled, self.location(
+            "done while a write is still being offered")
+        if self.observed_resp == 0:
+            self.check_success(self.active)
         self.completions += 1
         self.done_at = self.cycle
         self.active = None
@@ -244,9 +313,13 @@ class TB:
         self.match_writes()
         if "b" in transfers:
             txn_id, resp = transfers["b"]
-            assert self.responses[txn_id] and resp == AxiResp.OKAY, self.location(
+            assert self.responses[txn_id], self.location(
                 f"unexpected B id={txn_id} resp={resp}, pending={dict(self.responses)}")
-            self.responses[txn_id] -= 1
+            expected_resp = self.responses[txn_id].popleft()
+            assert resp == expected_resp, self.location(
+                f"B id={txn_id} resp={resp} expected_resp={expected_resp}")
+            if resp in AXI_ERRORS:
+                self.observed_resp |= self.error_masks["C"]
             if not self.responses[txn_id]:
                 del self.responses[txn_id]
             self.b_responses += 1

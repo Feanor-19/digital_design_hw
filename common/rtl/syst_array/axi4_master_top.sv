@@ -1,3 +1,5 @@
+`include "syst_array_inc.svh"
+
 module axi4_master_top #(
   parameter ARR_DATA_W               = 16,
   parameter ARR_SIZE                 = 4,
@@ -14,12 +16,13 @@ module axi4_master_top #(
   input  logic clk,
   input  logic rst_n,
 
-  input  logic                  i_cmd_start,
-  input  logic [ADDR_W-1:0]     i_cmd_addr_a,
-  input  logic [ADDR_W-1:0]     i_cmd_addr_b,
-  input  logic [ADDR_W-1:0]     i_cmd_addr_c,
-  input  logic [NUM_ROWS_W-1:0] i_cmd_num_rows,
-  output logic                  o_cmd_done,
+  input  logic                   i_cmd_start,
+  input  logic [ADDR_W-1:0]      i_cmd_addr_a,
+  input  logic [ADDR_W-1:0]      i_cmd_addr_b,
+  input  logic [ADDR_W-1:0]      i_cmd_addr_c,
+  input  logic [NUM_ROWS_W-1:0]  i_cmd_num_rows,
+  output logic                   o_cmd_done,
+  output logic [`CMD_RESP_W-1:0] o_cmd_resp,
 
   input  logic                  m_axi_arready,
   output logic                  m_axi_arvalid,
@@ -66,6 +69,15 @@ logic [ARR_SIZE-1:0] [ARR_DATA_W-1:0] core_o_c_row;
 logic                                 core_o_c_row_vld;
 logic                                 core_i_c_row_rdy;
 
+logic                   cmd_done_rd;
+logic [`CMD_RESP_W-1:0] cmd_resp_rd;
+logic                   cmd_done_wr;
+logic [`CMD_RESP_W-1:0] cmd_resp_wr;
+
+logic                   reg_cmd_done_rd;
+logic                   reg_cmd_done_wr;
+logic [`CMD_RESP_W-1:0] reg_cmd_resp;
+
 syst_array_core_rv #(
   .DATA_W   (ARR_DATA_W),
   .ARR_SIZE (ARR_SIZE)
@@ -100,6 +112,8 @@ axi4_master_rd #(
   .i_cmd_addr_a     (i_cmd_addr_a),
   .i_cmd_addr_b     (i_cmd_addr_b),
   .i_cmd_num_rows   (i_cmd_num_rows),
+  .o_cmd_done       (cmd_done_rd),
+  .o_cmd_resp       (cmd_resp_rd),
 
   .o_core_a_row     (core_i_a_row),
   .o_core_a_row_vld (core_i_a_row_vld),
@@ -138,7 +152,8 @@ axi4_master_wr #(
   .i_cmd_start      (i_cmd_start),
   .i_cmd_addr       (i_cmd_addr_c),
   .i_cmd_num_rows   (i_cmd_num_rows),
-  .o_cmd_done       (o_cmd_done),
+  .o_cmd_done       (cmd_done_wr),
+  .o_cmd_resp       (cmd_resp_wr),
  
   .i_core_c_row     (core_o_c_row),
   .i_core_c_row_vld (core_o_c_row_vld),
@@ -163,5 +178,29 @@ axi4_master_wr #(
   .m_axi_bid        (m_axi_bid),
   .m_axi_bresp      (m_axi_bresp)
 );
+
+always_ff @(posedge clk) begin
+  if (!rst_n || o_cmd_done) begin
+    reg_cmd_done_rd <= 1'b0;
+    reg_cmd_done_wr <= 1'b0;
+  end else begin 
+    reg_cmd_done_rd <= reg_cmd_done_rd || cmd_done_rd;
+    reg_cmd_done_wr <= reg_cmd_done_wr || cmd_done_wr;
+  end
+end
+
+assign o_cmd_done = reg_cmd_done_rd && reg_cmd_done_wr;
+
+always_ff @(posedge clk) begin
+  if (!rst_n || o_cmd_done) begin
+    reg_cmd_resp <= '0;
+  end else begin
+    reg_cmd_resp <= reg_cmd_resp 
+                  | {`CMD_RESP_W{cmd_done_rd}} & cmd_resp_rd 
+                  | {`CMD_RESP_W{cmd_done_wr}} & cmd_resp_wr;
+  end
+end
+
+assign o_cmd_resp = reg_cmd_resp;
 
 endmodule

@@ -1,4 +1,4 @@
-// NOTE: AXI errors not yet supported
+`include "syst_array_inc.svh"
 
 module axi4_master_rd #(
   parameter ARR_DATA_W            = 16,
@@ -14,10 +14,12 @@ module axi4_master_rd #(
   input  logic clk,
   input  logic rst_n,
 
-  input  logic                  i_cmd_start,
-  input  logic [ADDR_W-1:0]     i_cmd_addr_a,
-  input  logic [ADDR_W-1:0]     i_cmd_addr_b,
-  input  logic [NUM_ROWS_W-1:0] i_cmd_num_rows,
+  input  logic                   i_cmd_start,
+  input  logic [ADDR_W-1:0]      i_cmd_addr_a,
+  input  logic [ADDR_W-1:0]      i_cmd_addr_b,
+  input  logic [NUM_ROWS_W-1:0]  i_cmd_num_rows,
+  output logic                   o_cmd_done,
+  output logic [`CMD_RESP_W-1:0] o_cmd_resp,
 
   output logic [ARR_SIZE-1:0] [ARR_DATA_W-1:0] o_core_a_row,
   output logic                                 o_core_a_row_vld,
@@ -49,6 +51,8 @@ localparam FIFO_DEPTH      = 2 ** LOG2_FIFO_DEPTH;
 localparam AR_FIRE_CNTR_W = ((NUM_ROWS_W <= LOG2_MAX_BURST_LEN) ? 1 : (NUM_ROWS_W - LOG2_MAX_BURST_LEN + 1));
 
 localparam CUR_ROW_IDX_W = $clog2(ARR_SIZE);
+
+localparam AXI_RRESP_OKAY = 2'b00;
 
 logic fifo_wr_en;
 logic fifo_wr_full;
@@ -84,6 +88,9 @@ logic [AR_FIRE_CNTR_W-1:0] ctrl_o_ar_fire_cntr;
 logic [NUM_ROWS_W-1:0] core_a_fire_cntr;
 
 logic [ARR_SIZE-1:0] [ARR_SIZE-1:0] [ARR_DATA_W-1:0] buffer_b_matrix;
+
+logic reg_rresp_err_a;
+logic reg_rresp_err_b;
 
 assign core_a_fire = o_core_a_row_vld && i_core_a_row_rdy;
 assign core_b_fire = o_core_b_row_vld && i_core_b_row_rdy;
@@ -145,7 +152,7 @@ axi4_addr_ctrl #(
 );
 
 always_ff @(posedge clk) begin
-  if (!rst_n) begin
+  if (!rst_n || o_cmd_done) begin
     reg_cmd_valid    <= 1'b0;
   end else if (i_cmd_start) begin
     reg_cmd_valid    <= 1'b1;
@@ -179,10 +186,10 @@ always_ff @(posedge clk) begin
     reg_load_b_active <= 1'b0;
   end else if (reg_cmd_valid) begin
     if (reading_last_b_row)
-      reg_load_b_active <= 1'b1; 
+      reg_load_b_active <= 1'b1;
     else if (loading_last_b_row)
       reg_load_b_active <= 1'b0;
-  end 
+  end
 end
 
 always_ff @(posedge clk) begin
@@ -208,21 +215,36 @@ assign loading_last_b_row =  reg_load_b_active   && (reg_cur_b_row_idx == '0)   
 assign o_core_b_row_vld = reg_cmd_valid && reg_load_b_active && ~reg_start_not_work;
 
 always_ff @(posedge clk) begin
-  if (~reg_reading_a_not_b && r_fire) 
+  if (~reg_reading_a_not_b && r_fire)
     buffer_b_matrix[reg_cur_b_row_idx] <= m_axi_rdata;
 end
 
 assign o_core_b_row = buffer_b_matrix[reg_cur_b_row_idx];
 
 always_ff @(posedge clk) begin
-  if (!rst_n || (reg_reading_a_not_b && reg_start_not_work)) begin
+  if (!rst_n || i_cmd_start) begin
     core_a_fire_cntr <= '0;
   end else begin
-    if (core_a_fire) 
+    if (core_a_fire)
       core_a_fire_cntr <= core_a_fire_cntr + 'd1;
   end
 end
 
 assign ctrl_i_guaranteed_new_r_beats = (reg_reading_a_not_b ? (FIFO_DEPTH + core_a_fire_cntr) : ARR_SIZE) - ctrl_o_promised_r_beats;
+
+assign o_cmd_done = reg_cmd_valid && ctrl_o_all_ar_issued && (core_a_fire_cntr == reg_cmd_num_rows);
+
+always_ff @(posedge clk) begin
+  if (!rst_n || i_cmd_start) begin
+    reg_rresp_err_a <= 1'b0;
+    reg_rresp_err_b <= 1'b0;
+  end else begin
+    reg_rresp_err_a <= reg_rresp_err_a || (r_fire && (m_axi_rresp != AXI_RRESP_OKAY) &&  reg_reading_a_not_b);
+    reg_rresp_err_b <= reg_rresp_err_b || (r_fire && (m_axi_rresp != AXI_RRESP_OKAY) && ~reg_reading_a_not_b);
+  end
+end
+
+assign o_cmd_resp = ({`CMD_RESP_W{reg_rresp_err_a}} & `CMD_RESP_ERR_RD_A)
+                  | ({`CMD_RESP_W{reg_rresp_err_b}} & `CMD_RESP_ERR_RD_B);
 
 endmodule

@@ -20,6 +20,7 @@ RTL_SRCS := $(TASK_COCOTB_DIR)/axi4_master_top_tb.sv \
             $(COMMON_RTL_MISC_DIR)/fifo.sv \
             $(COMMON_RTL_MISC_DIR)/up_dn_cntr.sv \
             $(COMMON_RTL_MISC_DIR)/delay_ff.sv
+RTL_INCS := $(COMMON_RTL_SYST_DIR)
 COCOTB_TEST_MODULES := test_axi4_master_top
 
 ARR_SIZE                 ?= 4

@@ -1,18 +1,18 @@
 [*]
 [*] GTKWave Analyzer v3.3.116 (w)1999-2023 BSI
-[*] Fri Dec 11 16:15:20 2026
+[*] Fri Dec 11 19:17:23 2026
 [*]
 [dumpfile] "/home/feanor19/Baikal/homework/digital_design_hw/work/cocotb/05_syst_array_4x16-a32-r8-id6-b4-fifo0x0/waves.fst"
-[dumpfile_mtime] "Fri Dec 11 16:12:48 2026"
-[dumpfile_size] 23606
+[dumpfile_mtime] "Fri Dec 11 19:15:36 2026"
+[dumpfile_size] 9560
 [savefile] "/home/feanor19/Baikal/homework/digital_design_hw/tasks/05_syst_array/waves.gtkw"
-[timestart] 0
+[timestart] 31510
 [size] 1920 1001
-[pos] -1 -1
-*-15.099998 41000 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[pos] -27 -24
+*-12.999998 54000 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
 [treeopen] axi4_master_top_tb.
 [treeopen] axi4_master_top_tb.dut.
-[treeopen] axi4_master_top_tb.dut.u_axi4_master_wr.
+[treeopen] axi4_master_top_tb.dut.u_axi4_master_rd.
 [sst_width] 333
 [signals_width] 348
 [sst_expanded] 1
@@ -86,6 +86,8 @@ axi4_master_top_tb.dut.u_axi4_master_rd.m_axi_rlast
 axi4_master_top_tb.dut.u_axi4_master_rd.reg_cur_b_row_idx[1:0]
 axi4_master_top_tb.dut.u_axi4_master_rd.reading_last_b_row
 axi4_master_top_tb.dut.u_axi4_master_rd.loading_last_b_row
+axi4_master_top_tb.dut.u_axi4_master_rd.o_cmd_done
+axi4_master_top_tb.dut.u_axi4_master_rd.o_cmd_resp[2:0]
 @200
 -
 @28
@@ -111,9 +113,8 @@ axi4_master_top_tb.dut.m_axi_awaddr[31:0]
 axi4_master_top_tb.dut.m_axi_awlen[3:0]
 @200
 -
-@29
-axi4_master_top_tb.dut.m_axi_wvalid
 @28
+axi4_master_top_tb.dut.m_axi_wvalid
 axi4_master_top_tb.dut.m_axi_wready
 @22
 axi4_master_top_tb.dut.m_axi_wdata[63:0]
@@ -125,10 +126,15 @@ axi4_master_top_tb.dut.m_axi_wlast
 axi4_master_top_tb.dut.u_axi4_master_wr.u_axi4_addr_ctrl.i_guaranteed_new_x_beats[7:0]
 axi4_master_top_tb.dut.u_axi4_master_wr.u_axi4_addr_ctrl.o_promised_x_beats[7:0]
 axi4_master_top_tb.dut.u_axi4_master_wr.w_fire_cntr[7:0]
+@28
+axi4_master_top_tb.dut.u_axi4_master_wr.o_cmd_done
+axi4_master_top_tb.dut.u_axi4_master_wr.o_cmd_resp[2:0]
 @200
 -
 @28
 axi4_master_top_tb.dut.u_axi4_master_wr.m_axi_bvalid
 axi4_master_top_tb.dut.u_axi4_master_wr.m_axi_bready
+@201
+-
 [pattern_trace] 1
 [pattern_trace] 0
