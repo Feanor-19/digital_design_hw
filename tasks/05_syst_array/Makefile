@@ -10,6 +10,7 @@ COMMON_RTL_MISC_DIR := $(COMMON_DIR)/rtl/misc
 
 TOP_MODULE_NAME := axi4_master_top_tb
 RTL_SRCS := $(TASK_COCOTB_DIR)/axi4_master_top_tb.sv \
+            $(COMMON_RTL_SYST_DIR)/syst_array_pkg.sv \
             $(COMMON_RTL_SYST_DIR)/axi4_master_top.sv \
             $(COMMON_RTL_SYST_DIR)/axi4_master_rd.sv \
             $(COMMON_RTL_SYST_DIR)/axi4_master_wr.sv \

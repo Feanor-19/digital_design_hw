@@ -1,6 +1,6 @@
-`include "syst_array_inc.svh"
-
-module axi4_master_wr #(
+module axi4_master_wr 
+  import syst_array_pkg::*;
+#(
   parameter ARR_DATA_W            = 16,
   parameter ARR_SIZE              = 4,
   parameter ADDR_W                = 32,
@@ -15,11 +15,11 @@ module axi4_master_wr #(
   input  logic clk,
   input  logic rst_n,
 
-  input  logic                   i_cmd_start,
-  input  logic [ADDR_W-1:0]      i_cmd_addr,
-  input  logic [NUM_ROWS_W-1:0]  i_cmd_num_rows,
-  output logic                   o_cmd_done,
-  output logic [`CMD_RESP_W-1:0] o_cmd_resp,
+  input  logic                  i_cmd_start,
+  input  logic [ADDR_W-1:0]     i_cmd_addr,
+  input  logic [NUM_ROWS_W-1:0] i_cmd_num_rows,
+  output logic                  o_cmd_done,
+  output logic [CMD_RESP_W-1:0] o_cmd_resp,
 
   input  logic [ARR_SIZE-1:0] [ARR_DATA_W-1:0] i_core_c_row,
   input  logic                                 i_core_c_row_vld,
@@ -170,6 +170,6 @@ always_ff @(posedge clk) begin
   end
 end
 
-assign o_cmd_resp = (reg_bresp_err ? `CMD_RESP_ERR_WR_C : {`CMD_RESP_W{1'b0}});
+assign o_cmd_resp = (reg_bresp_err ? CMD_RESP_ERR_WR_C : {CMD_RESP_W{1'b0}});
 
 endmodule

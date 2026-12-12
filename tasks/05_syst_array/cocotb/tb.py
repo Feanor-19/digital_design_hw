@@ -81,9 +81,12 @@ class TB:
         self.ram = FaultInjectingRam(bus, dut.clk, dut.rst_n, reset_active_level=False,
                                      size=self.g.memory_size)
         self.ram.read_if.log.setLevel(logging.WARNING)
-        self.error_masks = {"A": int(dut.CMD_RESP_ERR_RD_A.value),
-                            "B": int(dut.CMD_RESP_ERR_RD_B.value),
-                            "C": int(dut.CMD_RESP_ERR_WR_C.value)}
+        pkg = cocotb.packages.syst_array_pkg
+        self.error_masks = {
+            "A": int(pkg.CMD_RESP_ERR_RD_A.value),
+            "B": int(pkg.CMD_RESP_ERR_RD_B.value),
+            "C": int(pkg.CMD_RESP_ERR_WR_C.value),
+        }
         self.channels = {
             "ar": Channel(bus.read.ar, "ar", "addr len size burst id"),
             "r": Channel(bus.read.r, "r", "id last resp"),

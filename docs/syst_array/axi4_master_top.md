@@ -27,7 +27,7 @@ the same rising edge. Each flag records whether the corresponding
 operation received at least one `SLVERR` or `DECERR` on the R or B
 channel during this command. Several flags can be set together.
 `EXOKAY` is outside this contract. For the mask definitions, see
-[syst_array_inc.svh](../../common/rtl/syst_array/syst_array_inc.svh).
+[syst_array_pkg.sv](../../common/rtl/syst_array/syst_array_pkg.sv).
 
 A zero mask means success. C contains the matrix product, and
 `o_cmd_done` follows the rising edge on which the master accepts the

@@ -1,6 +1,6 @@
-`include "syst_array_inc.svh"
-
-module axi4_master_rd #(
+module axi4_master_rd
+  import syst_array_pkg::*;
+#(
   parameter ARR_DATA_W            = 16,
   parameter ARR_SIZE              = 4,
   parameter ADDR_W                = 32,
@@ -14,12 +14,12 @@ module axi4_master_rd #(
   input  logic clk,
   input  logic rst_n,
 
-  input  logic                   i_cmd_start,
-  input  logic [ADDR_W-1:0]      i_cmd_addr_a,
-  input  logic [ADDR_W-1:0]      i_cmd_addr_b,
-  input  logic [NUM_ROWS_W-1:0]  i_cmd_num_rows,
-  output logic                   o_cmd_done,
-  output logic [`CMD_RESP_W-1:0] o_cmd_resp,
+  input  logic                  i_cmd_start,
+  input  logic [ADDR_W-1:0]     i_cmd_addr_a,
+  input  logic [ADDR_W-1:0]     i_cmd_addr_b,
+  input  logic [NUM_ROWS_W-1:0] i_cmd_num_rows,
+  output logic                  o_cmd_done,
+  output logic [CMD_RESP_W-1:0] o_cmd_resp,
 
   output logic [ARR_SIZE-1:0] [ARR_DATA_W-1:0] o_core_a_row,
   output logic                                 o_core_a_row_vld,
@@ -244,7 +244,7 @@ always_ff @(posedge clk) begin
   end
 end
 
-assign o_cmd_resp = ({`CMD_RESP_W{reg_rresp_err_a}} & `CMD_RESP_ERR_RD_A)
-                  | ({`CMD_RESP_W{reg_rresp_err_b}} & `CMD_RESP_ERR_RD_B);
+assign o_cmd_resp = ({CMD_RESP_W{reg_rresp_err_a}} & CMD_RESP_ERR_RD_A)
+                  | ({CMD_RESP_W{reg_rresp_err_b}} & CMD_RESP_ERR_RD_B);
 
 endmodule

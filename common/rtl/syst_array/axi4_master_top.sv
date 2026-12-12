@@ -1,6 +1,6 @@
-`include "syst_array_inc.svh"
-
-module axi4_master_top #(
+module axi4_master_top
+  import syst_array_pkg::*;
+#(
   parameter ARR_DATA_W               = 16,
   parameter ARR_SIZE                 = 4,
   parameter ADDR_W                   = 32,
@@ -16,13 +16,13 @@ module axi4_master_top #(
   input  logic clk,
   input  logic rst_n,
 
-  input  logic                   i_cmd_start,
-  input  logic [ADDR_W-1:0]      i_cmd_addr_a,
-  input  logic [ADDR_W-1:0]      i_cmd_addr_b,
-  input  logic [ADDR_W-1:0]      i_cmd_addr_c,
-  input  logic [NUM_ROWS_W-1:0]  i_cmd_num_rows,
-  output logic                   o_cmd_done,
-  output logic [`CMD_RESP_W-1:0] o_cmd_resp,
+  input  logic                  i_cmd_start,
+  input  logic [ADDR_W-1:0]     i_cmd_addr_a,
+  input  logic [ADDR_W-1:0]     i_cmd_addr_b,
+  input  logic [ADDR_W-1:0]     i_cmd_addr_c,
+  input  logic [NUM_ROWS_W-1:0] i_cmd_num_rows,
+  output logic                  o_cmd_done,
+  output logic [CMD_RESP_W-1:0] o_cmd_resp,
 
   input  logic                  m_axi_arready,
   output logic                  m_axi_arvalid,
@@ -69,14 +69,14 @@ logic [ARR_SIZE-1:0] [ARR_DATA_W-1:0] core_o_c_row;
 logic                                 core_o_c_row_vld;
 logic                                 core_i_c_row_rdy;
 
-logic                   cmd_done_rd;
-logic [`CMD_RESP_W-1:0] cmd_resp_rd;
-logic                   cmd_done_wr;
-logic [`CMD_RESP_W-1:0] cmd_resp_wr;
+logic                  cmd_done_rd;
+logic [CMD_RESP_W-1:0] cmd_resp_rd;
+logic                  cmd_done_wr;
+logic [CMD_RESP_W-1:0] cmd_resp_wr;
 
-logic                   reg_cmd_done_rd;
-logic                   reg_cmd_done_wr;
-logic [`CMD_RESP_W-1:0] reg_cmd_resp;
+logic                  reg_cmd_done_rd;
+logic                  reg_cmd_done_wr;
+logic [CMD_RESP_W-1:0] reg_cmd_resp;
 
 syst_array_core_rv #(
   .DATA_W   (ARR_DATA_W),
@@ -196,8 +196,8 @@ always_ff @(posedge clk) begin
     reg_cmd_resp <= '0;
   end else begin
     reg_cmd_resp <= reg_cmd_resp 
-                  | {`CMD_RESP_W{cmd_done_rd}} & cmd_resp_rd 
-                  | {`CMD_RESP_W{cmd_done_wr}} & cmd_resp_wr;
+                  | {CMD_RESP_W{cmd_done_rd}} & cmd_resp_rd 
+                  | {CMD_RESP_W{cmd_done_wr}} & cmd_resp_wr;
   end
 end
 
