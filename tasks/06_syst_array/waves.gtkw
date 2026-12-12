@@ -1,0 +1,89 @@
+[*]
+[*] GTKWave Analyzer v3.3.116 (w)1999-2023 BSI
+[*] Sat Dec 12 11:55:36 2026
+[*]
+[dumpfile] "/home/feanor19/Baikal/homework/digital_design_hw/work/cocotb/06_syst_array/waves.fst"
+[dumpfile_mtime] "Sat Dec 12 11:55:32 2026"
+[dumpfile_size] 2867
+[savefile] "/home/feanor19/Baikal/homework/digital_design_hw/tasks/06_syst_array/waves.gtkw"
+[timestart] 0
+[size] 1920 1001
+[pos] -1 -1
+*-10.500000 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[treeopen] syst_array_ctrl.
+[treeopen] syst_array_ctrl.u_axil2reg.
+[sst_width] 278
+[signals_width] 206
+[sst_expanded] 1
+[sst_vpaned_height] 297
+@28
+syst_array_ctrl.clk
+syst_array_ctrl.rst_n
+@200
+-
+@28
+syst_array_ctrl.s_axil_arvalid
+syst_array_ctrl.s_axil_arready
+@22
+syst_array_ctrl.s_axil_araddr[31:0]
+@29
+syst_array_ctrl.s_axil_rvalid
+@28
+syst_array_ctrl.s_axil_rready
+@22
+syst_array_ctrl.s_axil_rdata[31:0]
+@28
+syst_array_ctrl.s_axil_rresp[1:0]
+@200
+-
+@28
+syst_array_ctrl.u_axil2reg.rd.reg_idle
+syst_array_ctrl.u_axil2reg.rd.reg_en
+syst_array_ctrl.u_axil2reg.rd.reg_okay
+@200
+-
+@28
+syst_array_ctrl.s_axil_awvalid
+syst_array_ctrl.s_axil_awready
+@22
+syst_array_ctrl.s_axil_awaddr[31:0]
+@28
+syst_array_ctrl.s_axil_wvalid
+syst_array_ctrl.s_axil_wready
+@22
+syst_array_ctrl.s_axil_wdata[31:0]
+syst_array_ctrl.s_axil_wstrb[3:0]
+@28
+syst_array_ctrl.s_axil_bvalid
+syst_array_ctrl.s_axil_bready
+syst_array_ctrl.s_axil_bresp[1:0]
+@200
+-
+@28
+syst_array_ctrl.csr_rd_en
+@22
+syst_array_ctrl.csr_rd_addr[31:0]
+syst_array_ctrl.csr_rd_data[31:0]
+@28
+syst_array_ctrl.csr_rd_okay
+@200
+-
+@28
+syst_array_ctrl.csr_wr_en
+@22
+syst_array_ctrl.csr_wr_data[31:0]
+syst_array_ctrl.csr_wr_strb[3:0]
+@28
+syst_array_ctrl.csr_wr_okay
+@200
+-
+@22
+syst_array_ctrl.u_csr_regblock.local_reg_addr_rd[4:0]
+syst_array_ctrl.u_csr_regblock.local_reg_addr_wr[4:0]
+syst_array_ctrl.u_csr_regblock.o_csr_rd_data[31:0]
+@28
+syst_array_ctrl.u_csr_regblock.o_csr_rd_okay
+@200
+-
+[pattern_trace] 1
+[pattern_trace] 0
