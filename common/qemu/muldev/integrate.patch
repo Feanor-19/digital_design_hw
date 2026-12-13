@@ -1,0 +1,82 @@
+--- a/hw/arm/Kconfig
++++ b/hw/arm/Kconfig
+@@ -22,6 +22,7 @@
+     select PFLASH_CFI01
+     select PL011 if !HAVE_RUST # UART
+     select X_PL011_RUST if HAVE_RUST # UART
++    select MUL_DEVICE
+     select PL031 # RTC
+     select PL061 # GPIO
+     select GPIO_PWR
+--- a/hw/arm/virt.c
++++ b/hw/arm/virt.c
+@@ -85,6 +85,7 @@
+ #include "hw/virtio/virtio-iommu.h"
+ #include "hw/char/pl011.h"
+ #include "qemu/guest-random.h"
++#include "hw/misc/mul-dev.h"
+ 
+ static GlobalProperty arm_virt_compat[] = {
+     { TYPE_VIRTIO_IOMMU_PCI, "aw-bits", "48" },
+@@ -181,6 +182,7 @@
+     [VIRT_NVDIMM_ACPI] =        { 0x09090000, NVDIMM_ACPI_IO_LEN},
+     [VIRT_PVTIME] =             { 0x090a0000, 0x00010000 },
+     [VIRT_SECURE_GPIO] =        { 0x090b0000, 0x00001000 },
++    [VIRT_MULDEV] =             { 0x090c0000, 0x00001000 },
+     [VIRT_MMIO] =               { 0x0a000000, 0x00000200 },
+     /* ...repeating for a total of NUM_VIRTIO_TRANSPORTS, each of that size */
+     [VIRT_PLATFORM_BUS] =       { 0x0c000000, 0x02000000 },
+@@ -973,6 +975,13 @@
+     g_free(nodename);
+ }
+ 
++static void create_mul_dev(VirtMachineState *vms)
++{
++   hwaddr base = vms->memmap[VIRT_MULDEV].base;
++
++   sysbus_create_simple(TYPE_MUL_DEV, base, NULL /* No IRQs */);
++}
++
+ static void create_rtc(const VirtMachineState *vms)
+ {
+     char *nodename;
+@@ -2397,6 +2406,8 @@
+ 
+     vms->highmem_ecam &= (!firmware_loaded || aarch64);
+ 
++    create_mul_dev(vms);
++
+     create_rtc(vms);
+ 
+     create_pcie(vms);
+--- a/hw/misc/Kconfig
++++ b/hw/misc/Kconfig
+@@ -5,6 +5,9 @@
+ config ARMSSE_CPUID
+     bool
+ 
++config MUL_DEVICE
++    bool
++
+ config ARMSSE_MHU
+     bool
+ 
+--- a/hw/misc/meson.build
++++ b/hw/misc/meson.build
+@@ -152,3 +152,6 @@
+ 
+ # HPPA devices
+ system_ss.add(when: 'CONFIG_LASI', if_true: files('lasi.c'))
++
++
++system_ss.add(when: 'CONFIG_MUL_DEVICE', if_true: files('mul-dev.c'))
+--- a/include/hw/arm/virt.h
++++ b/include/hw/arm/virt.h
+@@ -79,6 +79,7 @@
+     VIRT_ACPI_GED,
+     VIRT_NVDIMM_ACPI,
+     VIRT_PVTIME,
++    VIRT_MULDEV,
+     VIRT_LOWMEMMAP_LAST,
+ };
+ 

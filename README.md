@@ -16,7 +16,7 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-## Run a task
+## Run an RTL task
 
 From the task's directory under `tasks/`, use the following commands.
 
@@ -28,6 +28,12 @@ From the task's directory under `tasks/`, use the following commands.
 | `make clean` | Remove the task's build artifacts |
 
 Build artifacts are stored under `work/`.
+
+## ARM virt tasks
+
+From an ARM task directory, use `make doctor` to check the toolchain and
+`make run` to boot the guest on the serial console. Each task README lists
+its guest inputs and smoke command. [ARM virt build and guest guide](docs/arm-virt.md)
 
 ## Misc notes
 
