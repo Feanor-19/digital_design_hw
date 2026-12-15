@@ -86,6 +86,18 @@ class Geometry:
             return False
         return True
 
+    @property
+    def max_fitting_rows(self):
+        """Largest command with disjoint A, B and C in this address space."""
+        low, high = 0, self.max_rows
+        while low < high:
+            rows = (low + high + 1) // 2
+            if self.fits((rows, self.n, rows)):
+                low = rows
+            else:
+                high = rows - 1
+        return low
+
     def random_layout(self, row_counts, rng):
         """Choose each base independently within a randomly assigned disjoint window."""
         count = len(row_counts)
@@ -132,12 +144,17 @@ class Command:
     b: int
     c: int
     expected: list[list[int]]
+    a_received: set[int] = field(default_factory=set)
     b_received: set[int] = field(default_factory=set)
     c_written: set[int] = field(default_factory=set)
 
     @property
     def rows(self):
         return len(self.expected)
+
+    @property
+    def arguments(self):
+        return self.a, self.b, self.c, self.rows
 
     def __str__(self):
         return f"M={self.rows} A={self.a:#x} B={self.b:#x} C={self.c:#x}"

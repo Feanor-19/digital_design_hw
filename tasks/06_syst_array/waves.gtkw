@@ -1,89 +1,111 @@
-[*]
-[*] GTKWave Analyzer v3.3.116 (w)1999-2023 BSI
-[*] Sat Dec 12 11:55:36 2026
-[*]
-[dumpfile] "/home/feanor19/Baikal/homework/digital_design_hw/work/cocotb/06_syst_array/waves.fst"
-[dumpfile_mtime] "Sat Dec 12 11:55:32 2026"
-[dumpfile_size] 2867
-[savefile] "/home/feanor19/Baikal/homework/digital_design_hw/tasks/06_syst_array/waves.gtkw"
+[*] GTKWave Analyzer
+[dumpfile] "../../work/cocotb/06_syst_array/waves.fst"
 [timestart] 0
 [size] 1920 1001
 [pos] -1 -1
 *-10.500000 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
-[treeopen] syst_array_ctrl.
-[treeopen] syst_array_ctrl.u_axil2reg.
+[treeopen] syst_array_top_tb.
+[treeopen] syst_array_top_tb.u_top.
 [sst_width] 278
-[signals_width] 206
+[signals_width] 300
 [sst_expanded] 1
 [sst_vpaned_height] 297
 @28
-syst_array_ctrl.clk
-syst_array_ctrl.rst_n
+$rootio.clk
+$rootio.rst_n
 @200
--
+-AXI4-Lite writes
 @28
-syst_array_ctrl.s_axil_arvalid
-syst_array_ctrl.s_axil_arready
+$rootio.s_axil_awvalid
+$rootio.s_axil_awready
 @22
-syst_array_ctrl.s_axil_araddr[31:0]
-@29
-syst_array_ctrl.s_axil_rvalid
+$rootio.s_axil_awaddr[31:0]
 @28
-syst_array_ctrl.s_axil_rready
+$rootio.s_axil_wvalid
+$rootio.s_axil_wready
 @22
-syst_array_ctrl.s_axil_rdata[31:0]
+$rootio.s_axil_wdata[31:0]
+$rootio.s_axil_wstrb[3:0]
 @28
-syst_array_ctrl.s_axil_rresp[1:0]
+$rootio.s_axil_bvalid
+$rootio.s_axil_bready
+$rootio.s_axil_bresp[1:0]
 @200
--
+-Command and status
 @28
-syst_array_ctrl.u_axil2reg.rd.reg_idle
-syst_array_ctrl.u_axil2reg.rd.reg_en
-syst_array_ctrl.u_axil2reg.rd.reg_okay
-@200
--
-@28
-syst_array_ctrl.s_axil_awvalid
-syst_array_ctrl.s_axil_awready
+syst_array_top_tb.u_top.cmd_start
 @22
-syst_array_ctrl.s_axil_awaddr[31:0]
+syst_array_top_tb.u_top.cmd_addr_a[31:0]
+syst_array_top_tb.u_top.cmd_addr_b[31:0]
+syst_array_top_tb.u_top.cmd_addr_c[31:0]
+@24
+syst_array_top_tb.u_top.cmd_num_rows[7:0]
 @28
-syst_array_ctrl.s_axil_wvalid
-syst_array_ctrl.s_axil_wready
-@22
-syst_array_ctrl.s_axil_wdata[31:0]
-syst_array_ctrl.s_axil_wstrb[3:0]
-@28
-syst_array_ctrl.s_axil_bvalid
-syst_array_ctrl.s_axil_bready
-syst_array_ctrl.s_axil_bresp[1:0]
+syst_array_top_tb.u_top.cmd_done
+syst_array_top_tb.u_top.cmd_resp[2:0]
+syst_array_top_tb.u_top.u_syst_array_ctrl.reg_state_busy
+syst_array_top_tb.u_top.u_syst_array_ctrl.reg_state_done
+syst_array_top_tb.u_top.u_syst_array_ctrl.reg_state_resp[2:0]
 @200
--
+-AXI4-Lite reads
 @28
-syst_array_ctrl.csr_rd_en
+$rootio.s_axil_arvalid
+$rootio.s_axil_arready
 @22
-syst_array_ctrl.csr_rd_addr[31:0]
-syst_array_ctrl.csr_rd_data[31:0]
+$rootio.s_axil_araddr[31:0]
 @28
-syst_array_ctrl.csr_rd_okay
-@200
--
-@28
-syst_array_ctrl.csr_wr_en
+$rootio.s_axil_rvalid
+$rootio.s_axil_rready
 @22
-syst_array_ctrl.csr_wr_data[31:0]
-syst_array_ctrl.csr_wr_strb[3:0]
+$rootio.s_axil_rdata[31:0]
 @28
-syst_array_ctrl.csr_wr_okay
+$rootio.s_axil_rresp[1:0]
 @200
--
+-AXI4 reads
+@28
+$rootio.m_axi_arvalid
+$rootio.m_axi_arready
 @22
-syst_array_ctrl.u_csr_regblock.local_reg_addr_rd[4:0]
-syst_array_ctrl.u_csr_regblock.local_reg_addr_wr[4:0]
-syst_array_ctrl.u_csr_regblock.o_csr_rd_data[31:0]
+$rootio.m_axi_araddr[31:0]
+$rootio.m_axi_arid[5:0]
+@24
+$rootio.m_axi_arlen[7:0]
+$rootio.m_axi_arsize[2:0]
 @28
-syst_array_ctrl.u_csr_regblock.o_csr_rd_okay
+$rootio.m_axi_arburst[1:0]
+$rootio.m_axi_rvalid
+$rootio.m_axi_rready
+@22
+$rootio.m_axi_rdata[63:0]
+$rootio.m_axi_rid[5:0]
+@28
+$rootio.m_axi_rlast
+$rootio.m_axi_rresp[1:0]
 @200
--
+-AXI4 writes
+@28
+$rootio.m_axi_awvalid
+$rootio.m_axi_awready
+@22
+$rootio.m_axi_awaddr[31:0]
+$rootio.m_axi_awid[5:0]
+@24
+$rootio.m_axi_awlen[7:0]
+$rootio.m_axi_awsize[2:0]
+@28
+$rootio.m_axi_awburst[1:0]
+$rootio.m_axi_wvalid
+$rootio.m_axi_wready
+@22
+$rootio.m_axi_wdata[63:0]
+$rootio.m_axi_wstrb[7:0]
+@28
+$rootio.m_axi_wlast
+$rootio.m_axi_bvalid
+$rootio.m_axi_bready
+@22
+$rootio.m_axi_bid[5:0]
+@28
+$rootio.m_axi_bresp[1:0]
 [pattern_trace] 1
 [pattern_trace] 0

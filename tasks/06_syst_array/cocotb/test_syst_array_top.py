@@ -1,15 +1,21 @@
 import random
-from itertools import repeat
 
 import cocotb
 from cocotbext.axi import AxiResp
 
-from tb import ARG_NAMES, MIN_LATENCY, REGRESSION_SEED, TB
+from syst_array import random_row
+from syst_array_axi import AXI_ERRORS, REGRESSION_SEED, random_pauses
+from syst_array_matrices import directed_matrices, prepare
+from tb import ARG_NAMES, TB
 
 
-def responses(regs):
-    a, b, c = regs.errors
-    return (a | b | c, regs.okay, a, b, c, a | b, b | c, a | c)
+HOLD_CYCLES = 12
+FAULT_CASES = ("ABC", "", "A", "B", "C", "AB", "BC", "AC")
+
+
+def faults_for(matrices):
+    # A combination selects injections. Only accepted responses count toward RESP.
+    return [(matrix, 0, AXI_ERRORS[i % len(AXI_ERRORS)]) for i, matrix in enumerate(matrices)]
 
 
 @cocotb.test()
@@ -19,7 +25,7 @@ async def test_reset_and_hw_config(dut):
     for alias in (0, tb.alias):
         tb.check_status(await tb.read(tb.regs.offset["STATUS"] | alias))
         await tb.check_hw_config(alias=alias)
-        await tb.idle(MIN_LATENCY)
+        await tb.idle(HOLD_CYCLES)
     await tb.finish(commands=0)
 
 
@@ -73,18 +79,23 @@ async def test_start_qualification(dut):
     tb = TB(dut)
     await tb.start()
     reg = tb.regs
-    args = tb.arguments(1, random.Random(4))
-    await tb.program(args)
+    cmd = tb.directed(1)
+    await tb.program(cmd.arguments)
     ctrl = reg.offset["CTRL"]
     for data, strb in ((0, reg.full_strb), (reg.word_mask ^ reg.start, reg.full_strb),
                        (reg.start, 0), (reg.word_mask, reg.full_strb ^ reg.start_strb)):
         await tb.write(ctrl, data, strb)
         await tb.expect_status()
 
-    await tb.launch(args, reg.okay, hold=True, data=reg.word_mask, strb=reg.start_strb, alias=tb.alias)
+    # Withhold the final write response even after the data has reached RAM.
+    b = tb.slave["b"]
+    b.pause = True
+    await tb.launch(cmd, data=reg.word_mask, strb=reg.start_strb, alias=tb.alias)
+    while b.empty():
+        await tb.tick()
     await tb.expect_status(busy=True)
-    tb.executor.hold = False
-    await tb.poll_done(reg.okay)
+    b.pause = False
+    await tb.wait_done()
     await tb.write(ctrl, reg.start, reg.full_strb ^ reg.start_strb)
     await tb.expect_status(response=reg.okay)
     await tb.finish(commands=1)
@@ -94,51 +105,59 @@ async def test_start_qualification(dut):
 async def test_completion_masks_and_polling(dut):
     tb = TB(dut)
     await tb.start()
-    args = tb.arguments(tb.max_rows, random.Random(5))
-    await tb.program(args)
-    masks = responses(tb.regs)
-    for index, mask in enumerate(masks):
-        late_poll = index == len(masks) - 1
-        await tb.launch(args, mask, delay=MIN_LATENCY + index, hold=not late_poll)
+    g = tb.g
+    rows = g.max_fitting_rows
+    bases = g.random_layout((rows, g.n, rows), random.Random(5))
+    await tb.program((*bases, rows))
+    for index, matrices in enumerate(FAULT_CASES):
+        cmd = prepare(tb.ram, g, bases, *directed_matrices(g, rows, variant=index))
+        late_poll = index == len(FAULT_CASES) - 1
+        tb.slave["r"].pause = not late_poll
+        await tb.launch(cmd, faults=faults_for(matrices))
         if late_poll:
-            await tb.wait_for(lambda: tb.executor.idle, "completion before the first STATUS poll")
-            await tb.expect_status(response=mask)
+            await tb.wait_completion()
+            await tb.expect_status(response=tb.observed_resp)
         else:
             await tb.expect_status(busy=True)
-            await tb.idle(MIN_LATENCY)
+            await tb.idle(HOLD_CYCLES + index)
             await tb.expect_status(busy=True)
-            tb.executor.hold = False
-            await tb.poll_done(mask)
+            tb.slave["r"].pause = False
+            await tb.wait_done()
+        dut._log.info("Faults on %s, accepted mask=%#x", matrices or "none", tb.observed_resp)
         await tb.idle(3)
-        await tb.expect_status(response=mask)
-    await tb.finish(commands=len(masks))
+        await tb.expect_status(response=tb.observed_resp)
+    await tb.finish(commands=len(FAULT_CASES))
 
 
 @cocotb.test()
 async def test_prepare_next_while_busy(dut):
     tb = TB(dut)
     await tb.start()
+    g = tb.g
     rng = random.Random(6)
-    first = tb.arguments(1, rng)
-    second = tb.arguments(tb.max_rows, rng)
-    error = tb.regs.errors[0]
-    await tb.program(first)
-    await tb.launch(first, error, hold=True)
+    first = prepare(tb.ram, g, g.random_layout((1, g.n, 1), rng), *directed_matrices(g, 1))
+    rows = g.max_fitting_rows
+    bases = g.random_layout((rows, g.n, rows), rng)
+    tb.slave["ar"].pause = True
+    await tb.issue(first, faults=faults_for("A"))
     await tb.expect_status(busy=True)
-    await tb.program(second)
+    await tb.program((*bases, rows))
     for name in ARG_NAMES:
         await tb.check_arg(name)
     await tb.expect_status(busy=True)
     await tb.check_hw_config()
-    tb.executor.hold = False
-    await tb.poll_done(error)
+    tb.slave["ar"].pause = False
+    await tb.wait_done()
+    assert tb.observed_resp == tb.error_masks["A"]
 
-    await tb.launch(second, tb.regs.okay, hold=True)
+    # Do not touch the second command's buffers while the first may still use them.
+    second = prepare(tb.ram, g, bases, *directed_matrices(g, rows, variant=g.n))
+    tb.slave["r"].pause = True
+    await tb.launch(second)
     await tb.expect_status(busy=True)
-    tb.executor.hold = False
-    await tb.poll_done(tb.regs.okay)
+    tb.slave["r"].pause = False
+    await tb.wait_done()
     await tb.check_hw_config()
-    assert tb.executor.samples == [first, second]
     await tb.finish(commands=2)
 
 
@@ -146,12 +165,15 @@ async def test_prepare_next_while_busy(dut):
 async def test_channel_order_and_backpressure(dut):
     tb = TB(dut)
     await tb.start()
+    g = tb.g
     rng = random.Random(7)
     status = tb.regs.offset["STATUS"]
-    for skew, response in zip((6, -6, 0), tb.regs.errors):
-        args = tb.arguments(1, rng)
-        await tb.program(args, skew=skew)
-        await tb.launch(args, response, hold=True, skew=skew, b_stall=5)
+    for skew, matrix in zip((6, -6, 0), "ABC"):
+        bases = g.random_layout((1, g.n, 1), rng)
+        cmd = prepare(tb.ram, g, bases, *directed_matrices(g, 1))
+        await tb.program(cmd.arguments, skew=skew)
+        tb.slave["r"].pause = True
+        await tb.launch(cmd, faults=faults_for(matrix), skew=skew, b_stall=5)
 
         # Keep the BUSY read pending across the completion edge.
         tb.r.pause = True
@@ -160,41 +182,43 @@ async def test_channel_order_and_backpressure(dut):
         await tb.wait_for(lambda: tb.r.valid.value, "stalled STATUS response")
         await tb.idle(2)
         tb.check_status(int(tb.r.bus.rdata.value), busy=True)
-        tb.executor.hold = False
-        await tb.wait_for(lambda: tb.executor.idle, "completion while R is stalled")
+        tb.slave["r"].pause = False
+        await tb.wait_completion()
         await tb.idle(3)
         tb.r.pause = False
         tb.check_status(await tb.read_response(status), busy=True)
-        await tb.expect_status(response=response)
+        await tb.expect_status(response=tb.error_masks[matrix])
     await tb.finish(commands=3)
-
-
-def pauses(rng):
-    while True:
-        for paused in (False, True):
-            yield from repeat(paused, rng.randint(1, 4))
 
 
 @cocotb.test()
 async def test_random_commands(dut):
     tb = TB(dut)
     await tb.start()
+    g = tb.g
     seed = REGRESSION_SEED
     rng = random.Random(seed)
-    for name, channel in tb.channels.items():
-        channel.set_pause_generator(pauses(random.Random(f"{seed}/{name}")))
-    await tb.program(tb.arguments(1, rng))
-    masks = responses(tb.regs)
+    for name, channel in tb.axil.items():
+        channel.set_pause_generator(random_pauses(random.Random(f"{seed}/axil/{name}"), 4))
+    for name, channel in tb.slave.items():
+        if name != "r":
+            channel.set_pause_generator(random_pauses(random.Random(f"{seed}/axi/{name}"), g.burst))
+    await tb.program(tb.directed(1).arguments)
+    max_rows = g.max_fitting_rows
     for index in range(16):
-        args = tb.arguments(rng.randint(1, tb.max_rows), rng)
-        response = rng.choice(masks)
-        delay = rng.randint(MIN_LATENCY, 64)
-        dut._log.info("seed=%d command=%d args=%s response=%#x delay=%d",
-                      seed, index + 1, args, response, delay)
+        rows = rng.randint(1, max_rows)
+        bases = g.random_layout((rows, g.n, rows), rng)
+        a = [random_row(rng, g.n, g.width) for _ in range(rows)]
+        b = [random_row(rng, g.n, g.width) for _ in range(g.n)]
+        cmd = prepare(tb.ram, g, bases, a, b)
+        matrices = rng.choice(FAULT_CASES)
+        delay = rng.randint(HOLD_CYCLES, 64)
+        dut._log.info("seed=%d command=%d args=%s faults=%s delay=%d",
+                      seed, index + 1, cmd.arguments, matrices or "none", delay)
 
         # Complementary strobes reconstruct each argument despite interleaved writes.
         writes = []
-        for name, value in zip(ARG_NAMES, args):
+        for name, value in zip(ARG_NAMES, cmd.arguments):
             word = tb.regs.arg_field[name].encode(value)
             strb = rng.randint(0, tb.regs.full_strb)
             writes.extend(((name, word, strb), (name, word, strb ^ tb.regs.full_strb)))
@@ -204,6 +228,9 @@ async def test_random_commands(dut):
             await tb.write_arg(name, word, strb, alias=alias)
             if rng.getrandbits(1):
                 await tb.check_arg(rng.choice(ARG_NAMES), alias=alias ^ tb.alias)
-        await tb.launch(args, response, delay=delay, alias=rng.choice((0, tb.alias)))
-        await tb.poll_done(response)
+        tb.slave["r"].pause = True
+        await tb.launch(cmd, faults=faults_for(matrices), alias=rng.choice((0, tb.alias)))
+        await tb.idle(delay)
+        tb.slave["r"].pause = False
+        await tb.wait_done()
     await tb.finish(commands=16)

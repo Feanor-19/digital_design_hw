@@ -1,23 +1,18 @@
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import cocotb
-from cocotb.clock import Clock
-from cocotb.triggers import FallingEdge, ReadOnly, RisingEdge
 from cocotbext.axi import AxiLiteBus, AxiResp
 from cocotbext.axi.axil_channels import (
     AxiLiteARSource, AxiLiteARTransaction, AxiLiteAWSource, AxiLiteAWTransaction,
     AxiLiteBSink, AxiLiteRSink, AxiLiteWSource, AxiLiteWTransaction,
 )
 
-from syst_array import CLK_PERIOD_PS
+from syst_array_axi import AxiTB
 
 
 ARG_NAMES = ("ADDR_A", "ADDR_B", "ADDR_C", "NUM_ROWS")
-MIN_LATENCY = 12
-TIMEOUT_CYCLES = 256
-# At discovery this is the seed accepted by COCOTB_RANDOM_SEED on a rerun.
-REGRESSION_SEED = cocotb.RANDOM_SEED
+AXIL_TIMEOUT_CYCLES = 256
 
 
 @dataclass(frozen=True)
@@ -63,65 +58,25 @@ class RegisterMap:
         self.arr_size = field("HW_CONFIG_ARR_SIZE")
         self.max_rows = field("HW_CONFIG_MAX_NUM_ROWS")
         self.okay = constant("CMD_RESP_OKAY")
-        self.errors = tuple(constant(f"CMD_RESP_ERR_{op}") for op in ("RD_A", "RD_B", "WR_C"))
-        self.cmd_mask = (1 << constant("CMD_RESP_W")) - 1
 
 
-class CommandExecutor:
-    """Sample command pins on a launch and drive one completion after its latency."""
+class TB(AxiTB):
+    """Drive AXI4-Lite and observe the controller-to-master interface passively."""
 
-    def __init__(self, dut, regs):
-        self.dut = dut
-        self.regs = regs
-        self.samples = []
-        self.completions = 0
-        self.expected = None
-        self.due = None
-        self.response = regs.okay
-        self.hold = False
+    @staticmethod
+    def geometry(dut):
+        g = AxiTB.geometry(dut)
+        # A wider AXI bus does not extend the address fields in the CSRs.
+        addr_bits = int(cocotb.packages.syst_array_pkg.ADDR_A_VALUE_W.value)
+        return replace(g, addr_width=min(g.addr_width, addr_bits))
 
-    @property
-    def idle(self):
-        return self.expected is None and self.due is None
-
-    def expect(self, arguments, response, delay, hold):
-        assert self.idle and delay >= MIN_LATENCY
-        self.expected = arguments
-        self.response = response
-        self.delay = delay
-        self.hold = hold
-
-    def drive(self, cycle):
-        done = self.due is not None and cycle >= self.due and not self.hold
-        self.dut.i_cmd_done.value = int(done)
-        # A capture one clock early or late sees the complement.
-        self.dut.i_cmd_resp.value = self.response if done else self.response ^ self.regs.cmd_mask
-
-    def sample(self, cycle):
-        if self.dut.o_cmd_start.value:
-            args = tuple(int(getattr(self.dut, f"o_cmd_{name.lower()}").value) for name in ARG_NAMES)
-            assert args == self.expected, (
-                f"cycle {cycle}, launch {len(self.samples) + 1}: pins {args}, expected {self.expected}"
-            )
-            self.samples.append(args)
-            self.expected = None
-            self.due = cycle + self.delay
-        if self.dut.i_cmd_done.value:
-            self.completions += 1
-            self.due = None
-
-
-class TB:
     def __init__(self, dut):
-        self.dut = dut
+        top = dut.u_top
+        super().__init__(dut, cmd_start=top.cmd_start, cmd_done=top.cmd_done, cmd_resp=top.cmd_resp)
+        self.cmd_args = [getattr(top, f"cmd_{name.lower()}") for name in ARG_NAMES]
         self.regs = RegisterMap()
-        self.executor = CommandExecutor(dut, self.regs)
-        self.arr_size = int(dut.ARR_SIZE.value)
-        self.max_rows = (1 << int(dut.NUM_ROWS_W.value)) - 1
-        self.hw_config = (self.regs.arr_size.encode(self.arr_size)
-                          | self.regs.max_rows.encode(self.max_rows))
-        csr_addr_width = min(self.regs.arg_field[name].width for name in ARG_NAMES[:3])
-        self.address_space = 1 << min(len(dut.o_cmd_addr_a), csr_addr_width)
+        self.hw_config = (self.regs.arr_size.encode(self.g.n)
+                          | self.regs.max_rows.encode(self.g.max_rows))
         self.alias = self.regs.window if self.regs.window < 1 << len(dut.s_axil_araddr) else 0
 
         bus = AxiLiteBus.from_prefix(dut, "s_axil")
@@ -131,72 +86,50 @@ class TB:
         self.b = AxiLiteBSink(bus.write.b, *clock_reset)
         self.ar = AxiLiteARSource(bus.read.ar, *clock_reset)
         self.r = AxiLiteRSink(bus.read.r, *clock_reset)
-        self.channels = {"aw": self.aw, "w": self.w, "b": self.b, "ar": self.ar, "r": self.r}
-        for channel in self.channels.values():
+        self.axil = {"aw": self.aw, "w": self.w, "b": self.b, "ar": self.ar, "r": self.r}
+        for channel in self.axil.values():
             channel.log.setLevel(logging.WARNING)
 
         self.shadow = {}
-        self.cycle = 0
         self.reads = self.writes = 0
-        self.transfers = dict.fromkeys(self.channels, 0)
-        self.stalled = {}
+        self.transfers = dict.fromkeys(self.axil, 0)
+        self.axil_stalled = {}
         self.start_write = 0
+        self.reported = 0
 
-    def where(self, detail):
-        return (f"cycle {self.cycle}, launches {len(self.executor.samples)}, "
-                f"COCOTB_RANDOM_SEED={REGRESSION_SEED}: {detail}")
+    def observe_start(self):
+        super().observe_start()
+        assert min(self.transfers["aw"], self.transfers["w"]) >= self.start_write, self.location(
+            "cmd_start before both halves of the CTRL write were accepted")
+        sampled = tuple(int(pin.value) for pin in self.cmd_args)
+        stored = tuple(self.regs.arg_field[name].decode(self.shadow[name]) for name in ARG_NAMES)
+        assert sampled == stored == self.active.arguments, self.location(
+            f"command pins {sampled}, programmed {stored}, expected {self.active.arguments}")
 
-    async def start(self):
-        self.dut.rst_n.value = 0
-        self.dut.i_cmd_done.value = 0
-        self.dut.i_cmd_resp.value = self.regs.okay
-        Clock(self.dut.clk, CLK_PERIOD_PS, unit="ps").start(start_high=False)
-        for _ in range(4):
-            await RisingEdge(self.dut.clk)
-            await FallingEdge(self.dut.clk)
-        self.dut.rst_n.value = 1
-        await self.tick()
-
-    def observe_axi(self):
+    def observe(self):
         for name, sink, fields in (("r", self.r, ("rdata", "rresp")), ("b", self.b, ("bresp",))):
             payload = None
             if sink.valid.value:
                 payload = tuple(getattr(sink.bus, field).value for field in fields)
                 requests = (self.transfers["ar"] if name == "r"
                             else min(self.transfers["aw"], self.transfers["w"]))
-                assert self.transfers[name] < requests, self.where(f"unexpected {name.upper()} response")
-            if name in self.stalled:
-                assert payload == self.stalled[name], self.where(
-                    f"{name.upper()} changed during stall: {self.stalled[name]} -> {payload}")
-            if payload is not None and not sink.ready.value:
-                self.stalled[name] = payload
-            else:
-                self.stalled.pop(name, None)
-        for name, channel in self.channels.items():
+                assert self.transfers[name] < requests, self.location(f"unexpected {name.upper()} response")
+                if name == "r" and name not in self.axil_stalled:
+                    self.r_offered_at = self.cycle
+            self.check_stall(self.axil_stalled, name, payload, sink.ready.value)
+        for name, channel in self.axil.items():
             if channel.valid.value and channel.ready.value:
                 self.transfers[name] += 1
-        if self.dut.o_cmd_start.value:
-            assert min(self.transfers["aw"], self.transfers["w"]) >= self.start_write, self.where(
-                "o_cmd_start before both halves of the CTRL write were accepted")
 
-    async def tick(self):
-        """Drive at falling edge and sample settled pins for the upcoming rising edge."""
-        self.cycle += 1
-        self.executor.drive(self.cycle)
-        await ReadOnly()
-        self.executor.sample(self.cycle)
-        self.observe_axi()
-        await RisingEdge(self.dut.clk)
-        await FallingEdge(self.dut.clk)
-
-    async def idle(self, cycles):
-        for _ in range(cycles):
-            await self.tick()
+        # The driver issues one read at a time. Sample before this edge's cmd_done.
+        if self.ar.valid.value and self.ar.ready.value:
+            self.busy_at_ar = self.active is not None
+        super().observe()
 
     async def wait_for(self, condition, detail):
-        deadline = self.cycle + TIMEOUT_CYCLES
+        deadline = self.cycle + AXIL_TIMEOUT_CYCLES
         while not condition():
-            assert self.cycle < deadline, self.where(
+            assert self.cycle < deadline, self.location(
                 f"timeout waiting for {detail}, transfers {self.transfers}")
             await self.tick()
 
@@ -226,7 +159,7 @@ class TB:
             self.b.pause = False
         await self.wait_for(lambda: not self.b.empty(), f"B response for {address:#x}")
         resp = int(self.b.recv_nowait().bresp)
-        assert resp == expect, self.where(
+        assert resp == expect, self.location(
             f"write {address:#x} data={data:#x} strb={strb:#x}: BRESP={resp}, expected {expect.name}")
 
     def request_read(self, address):
@@ -237,9 +170,22 @@ class TB:
         await self.wait_for(lambda: not self.r.empty(), f"R response for {address:#x}")
         txn = self.r.recv_nowait()
         resp = int(txn.rresp)
-        assert resp == expect, self.where(f"read {address:#x}: RRESP={resp}, expected {expect.name}")
+        assert resp == expect, self.location(f"read {address:#x}: RRESP={resp}, expected {expect.name}")
         if expect == AxiResp.OKAY:
-            return int(txn.rdata)
+            word = int(txn.rdata)
+            if address % self.regs.window == self.regs.offset["STATUS"]:
+                # Completion may fall between AR and RVALID. Once offered, a
+                # stalled response must retain the original value until RREADY.
+                if self.regs.done.decode(word):
+                    assert (self.completions and self.active is None
+                            and self.done_at < self.r_offered_at), self.location("premature STATUS.DONE")
+                    self.check_status(word, response=self.observed_resp)
+                    self.reported = self.completions
+                else:
+                    assert self.busy_at_ar or not self.completions, self.location(
+                        "missing STATUS.DONE after completion")
+                    self.check_status(word, busy=self.busy_at_ar)
+            return word
 
     async def read(self, address, *, expect=AxiResp.OKAY):
         self.request_read(address)
@@ -257,30 +203,27 @@ class TB:
 
     async def check_arg(self, name, *, alias=0):
         word = await self.read(self.regs.offset[name] | alias)
-        assert word == self.shadow[name], self.where(
+        assert word == self.shadow[name], self.location(
             f"{name} read {word:#x}, expected {self.shadow[name]:#x}")
 
     async def check_hw_config(self, *, alias=0):
         word = await self.read(self.regs.offset["HW_CONFIG"] | alias)
-        assert word == self.hw_config, self.where(f"HW_CONFIG={word:#x}, expected {self.hw_config:#x}")
-
-    def arguments(self, rows, rng):
-        # A, B and C occupy separate slots aligned to a 16-beat burst of 16-bit elements.
-        rows_per_slot = ((max(rows, self.arr_size) + 15) // 16) * 16
-        slot_bytes = rows_per_slot * self.arr_size * 2
-        slots = rng.sample(range(self.address_space // slot_bytes), 3)
-        return (*(slot * slot_bytes for slot in slots), rows)
+        assert word == self.hw_config, self.location(f"HW_CONFIG={word:#x}, expected {self.hw_config:#x}")
 
     async def program(self, arguments, **timing):
-        for name, value in zip(ARG_NAMES, arguments):
+        for name, value in zip(ARG_NAMES, arguments, strict=True):
             await self.write_arg(name, self.regs.arg_field[name].encode(value), **timing)
 
-    async def launch(self, arguments, response, *, delay=MIN_LATENCY, hold=False,
-                     data=None, strb=None, alias=0, **timing):
+    async def launch(self, cmd, *, decoy=None, faults=(), data=None, strb=None, alias=0, **timing):
+        assert self.reported == self.starts, self.location("START before reading STATUS.DONE")
         self.start_write = self.writes + 1
-        self.executor.expect(arguments, response, delay, hold)
+        self.expect(cmd, faults)
         await self.write(self.regs.offset["CTRL"] | alias, self.regs.start if data is None else data,
                          strb, **timing)
+        await self.wait_for(lambda: self.pending is None, "cmd_start")
+        if decoy is not None:
+            await self.expect_status(busy=True)
+            await self.program(decoy.arguments)
 
     def check_status(self, word, *, busy=False, response=None):
         reg = self.regs
@@ -290,26 +233,19 @@ class TB:
             mask &= ~reg.resp.mask
         else:
             expected |= reg.resp.encode(response)
-        assert word & mask == expected, self.where(
+        assert word & mask == expected, self.location(
             f"STATUS={word:#x}, expected {expected:#x} under mask {mask:#x}")
 
     async def expect_status(self, **expected):
         self.check_status(await self.read(self.regs.offset["STATUS"]), **expected)
 
-    async def poll_done(self, response):
-        deadline = self.cycle + TIMEOUT_CYCLES
-        while self.cycle < deadline:
-            word = await self.read(self.regs.offset["STATUS"])
-            if self.regs.done.decode(word):
-                self.check_status(word, response=response)
-                assert self.executor.idle, self.where("STATUS.DONE before the executor completed")
-                return
-            self.check_status(word, busy=True)
-        raise AssertionError(self.where("timeout polling STATUS.DONE"))
+    async def wait_done(self):
+        # The AXI watchdog measures memory progress independently of CSR polling.
+        while self.reported < self.starts:
+            await self.read(self.regs.offset["STATUS"])
 
-    async def finish(self, commands):
-        await self.idle(MIN_LATENCY)
-        assert len(self.executor.samples) == self.executor.completions == commands, self.where(
-            f"expected {commands} commands, observed {self.executor.completions} completions")
+    async def finish(self, commands=1):
+        await super().finish(commands)
+        assert self.reported == commands, self.location(f"read DONE for {self.reported} commands")
         expected = dict(aw=self.writes, w=self.writes, b=self.writes, ar=self.reads, r=self.reads)
-        assert self.transfers == expected, self.where(f"handshakes {self.transfers}, expected {expected}")
+        assert self.transfers == expected, self.location(f"handshakes {self.transfers}, expected {expected}")

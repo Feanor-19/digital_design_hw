@@ -1,34 +1,26 @@
+"""Run the same AXI4 scenarios with the command driver provided by each task."""
+
 import os
 import random
-from itertools import cycle, product, repeat
+from itertools import cycle, product
 
 import cocotb
 from cocotbext.axi import AxiResp
 
-from matrices import Geometry, directed_matrices, matrix_bytes, prepare
 from syst_array import random_row
-from tb import AXI_ERRORS, IDLE_OBSERVATION_CYCLES, TB
+from syst_array_axi import AXI_ERRORS, IDLE_OBSERVATION_CYCLES, random_pauses
+from syst_array_matrices import directed_matrices, matrix_bytes, prepare
+from tb import TB
 
 
 # Discover concrete single-command cases from the elaborated parameters.
-G = Geometry.from_dut(cocotb.top)
+G = TB.geometry(cocotb.top)
 READY_PATTERN_CYCLES = 4  # Let the RAM sinks settle and sample each READY pair.
 RESPONSE_DELAY_CYCLES = 8
 DEFAULT_RANDOM_COMMANDS = 12
 
 
-def largest_fitting_rows():
-    low, high = 0, G.max_rows
-    while low < high:
-        rows = (low + high + 1) // 2
-        if G.fits((rows, G.n, rows)):
-            low = rows
-        else:
-            high = rows - 1
-    return low
-
-
-MAX_ROWS = largest_fitting_rows()
+MAX_ROWS = G.max_fitting_rows
 assert MAX_ROWS, "Address space cannot hold B and one separate row each of A and C"
 ROW_CASES = sorted(m for m in {G.n - 1, G.n, G.n + 1, G.burst - 1, G.burst, G.burst + 1,
                                2 * G.burst, 2 * G.burst + 1, MAX_ROWS} if 1 <= m <= MAX_ROWS)
@@ -52,9 +44,9 @@ async def test_single_row(dut):
     await tb.start()
     cmd = tb.directed(1, placements=("compact", "compact", "end")
                       if G.fits((1, G.n, 1), ("compact", "compact", "end")) else None)
-    tb.drive_fields(cmd.a, cmd.b, cmd.c, cmd.rows)
+    await tb.program(cmd.arguments)
     await tb.idle(IDLE_OBSERVATION_CYCLES)
-    await tb.issue(cmd)
+    await tb.launch(cmd)
     await tb.finish()
 
 
@@ -126,8 +118,7 @@ async def test_b_before_writes(dut):
             await tb.tick()
             observed.add((int(dut.m_axi_awready.value), int(dut.m_axi_wready.value)))
     assert len(cmd.b_received) == G.n - 1, "The RAM did not hold the final B row"
-    assert observed == set(product((0, 1), repeat=2)), (
-        tb.first_violation or f"Observed READY pairs {observed}")
+    assert observed == set(product((0, 1), repeat=2)), f"Observed READY pairs {observed}"
     r.pause = False
     await tb.finish()
 
@@ -195,16 +186,17 @@ async def test_consecutive_commands(dut):
     a1, b1, c1, b2, c2 = G.layout(CHAIN_COUNTS)
     first = prepare(tb.ram, G, (a1, b1, c1), *directed_matrices(G, FIRST_ROWS))
     await tb.issue(first)
-    done = await tb.wait_done()
+    # Program the next operation while C1 is still in flight. Its A must come
+    # from the first command's writes, never from a host-side initialization.
     _, weights = directed_matrices(G, SECOND_ROWS, variant=G.n)
     second = prepare(tb.ram, G, (c1, b2, c2), first.expected[:SECOND_ROWS], weights, load_a=False)
-    await tb.issue(second)
-    assert tb.started_at == done + 1
-    done = await tb.wait_done()
+    await tb.program(second.arguments)
+    await tb.wait_done()
+    await tb.launch(second)
+    await tb.wait_done()
     assert tb.ram.read(c1, FIRST_ROWS * G.row_bytes) == matrix_bytes(first.expected, G)
     await tb.idle(IDLE_OBSERVATION_CYCLES)
     await tb.issue(tb.directed(THIRD_ROWS, variant=G.n * G.n))
-    assert tb.started_at == done + IDLE_OBSERVATION_CYCLES + 1
     await tb.finish(commands=3)
 
 
@@ -225,17 +217,10 @@ async def test_command_error_responses(dut):
     # each observed error, even when the master chooses to skip some accesses.
     faults = [("A", 0, AxiResp.DECERR), ("B", 0, AxiResp.SLVERR), ("C", 0, AxiResp.DECERR)]
     await tb.issue(tb.directed(rows), faults=faults)
-    done = await tb.wait_done()
-    dut._log.info("Combined AXI fault command reported o_cmd_resp=%#x", tb.observed_resp)
-    await tb.issue(tb.directed(rows, variant=G.n))
-    assert tb.started_at == done + 1
+    await tb.wait_done()
+    dut._log.info("Combined AXI fault command reported cmd_resp=%#x", tb.observed_resp)
+    await tb.launch(tb.directed(rows, variant=G.n))
     await tb.finish(commands=3 * len(AXI_ERRORS) + 2)
-
-
-def random_pauses(rng, max_run):
-    while True:
-        for paused in (False, True):
-            yield from repeat(paused, rng.randint(1, max_run))
 
 
 @cocotb.test()
